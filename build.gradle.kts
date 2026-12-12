@@ -42,6 +42,7 @@ dependencies {
     implementation(ktorLibs.server.rateLimit)
     implementation(ktorLibs.client.cio)
     implementation(ktorLibs.client.contentNegotiation)
+    implementation(ktorLibs.server.forwardedHeader)
     implementation(libs.exposed.core)
     implementation(libs.exposed.r2dbc)
     implementation(libs.logback.classic)
