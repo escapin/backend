@@ -8,7 +8,7 @@ RUN chmod +x gradlew && ./gradlew dependencies --no-daemon || true
 COPY src ./src
 RUN ./gradlew buildFatJar --no-daemon
 
-FROM eclipse-temurin:25-jre-alpine
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 
 COPY --from=build /app/build/libs/*-all.jar app.jar
