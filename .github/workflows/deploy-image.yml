@@ -1,15 +1,15 @@
-name: Build and Push Ktor Image
+name: Build, push and deploy dev
 
 on:
   push:
-    branches: ["main"]
+    branches: [main]
 
 permissions:
   contents: read
   packages: write
 
 jobs:
-  build-and-push:
+  build-and-deploy-dev:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -28,5 +28,17 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}:latest
+            ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}:dev
             ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}:${{ github.sha }}
+
+      - name: Deploy dev over SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "$KNOWN" > ~/.ssh/known_hosts
+          ssh -o BatchMode=yes deploy@$HOST dev
