@@ -23,6 +23,9 @@ import features.media.ImageProcessor
 import features.media.MediaRepository
 import features.media.MediaService
 import features.media.mediaRoutes
+import features.profil.ProfileRepository
+import features.profil.ProfileService
+import features.profil.profileRoutes
 import jobs.startMediaCleanup
 import features.users.UserRepository
 import features.users.UserService
@@ -86,7 +89,12 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
         storage = configureMediaStorage(),
         processor = ImageProcessor(),
     )
-
+    val profileService = ProfileService(
+        repository =  ProfileRepository(database),
+        mediaRepository = MediaRepository(database),
+        mediaService = mediaService
+    )
+    
     // Une seule instance de GeocodeService : son throttle Nominatim est global à tout le serveur.
     val nominatimConfig = NominatimConfig.from(environment.config)
     val geocodeService = GeocodeService(
@@ -128,6 +136,7 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
             userRoutes(userService)
             FriendListRoutes(friendListService)
             mediaRoutes(mediaService)
+            profileRoutes(profileService)
             geocodeRoutes(geocodeService)
         }
     }
