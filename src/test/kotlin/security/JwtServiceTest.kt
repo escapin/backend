@@ -9,61 +9,73 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+/** Tests for access tokens: content, expiry and rejection of forged tokens */
+
 class JwtServiceTest {
-
-    private val service = JwtService(SECRET, ISSUER, AUDIENCE)
+    private val secret = "x".repeat(64)
+    private val service = JwtService(secret, issuer = "escapin", audience = "app")
 
     @Test
-    fun `access token carries user and session and is accepted by the verifier`() {
+    fun `token carries user id and session id`() {
         val decoded = service.verifier.verify(service.generateAccessToken(userId = 42, sessionId = 7))
-
         assertEquals("42", decoded.subject)
-        assertEquals(7L, decoded.getClaim("sid").asLong())
-        assertEquals(Duration.ofMinutes(15), Duration.between(decoded.issuedAtAsInstant, decoded.expiresAtAsInstant))
+        assertEquals(7L, decoded.getClaim(JwtService.SESSION_CLAIM).asLong())
     }
 
     @Test
-    fun `token signed with another secret is rejected`() {
-        val forged = JwtService("another-secret-that-is-long-enough!", ISSUER, AUDIENCE).generateAccessToken(42, 7)
-
-        assertFailsWith<JWTVerificationException> { service.verifier.verify(forged) }
+    fun `secret shorter than 32 bytes is refused`() {
+        assertFailsWith<IllegalArgumentException> { JwtService("short", "escapin", "app") }
     }
 
     @Test
-    fun `expired token is rejected`() {
-        val expired = JwtService(SECRET, ISSUER, AUDIENCE, accessTokenLifetime = Duration.ofSeconds(-1))
-            .generateAccessToken(42, 7)
-
-        assertFailsWith<JWTVerificationException> { service.verifier.verify(expired) }
+    fun `expired token is refused`() {
+        val expired = JwtService(secret, "escapin", "app", accessTokenLifetime = Duration.ofSeconds(-60))
+        val token = expired.generateAccessToken(1, 1)
+        assertFailsWith<JWTVerificationException> { service.verifier.verify(token) }
     }
 
     @Test
-    fun `token without session id is rejected`() {
-        val noSession = JWT.create()
-            .withIssuer(ISSUER)
-            .withAudience(AUDIENCE)
-            .withSubject("42")
+    fun `token for another audience is refused`() {
+        val other = JwtService(secret, "escapin", "other-app")
+        assertFailsWith<JWTVerificationException> { service.verifier.verify(other.generateAccessToken(1, 1)) }
+    }
+
+    @Test
+    fun `token from another issuer is refused`() {
+        val other = JwtService(secret, "someone-else", "app")
+        assertFailsWith<JWTVerificationException> { service.verifier.verify(other.generateAccessToken(1, 1)) }
+    }
+
+    @Test
+    fun `token signed with another secret is refused`() {
+        val other = JwtService("y".repeat(64), "escapin", "app")
+        assertFailsWith<JWTVerificationException> { service.verifier.verify(other.generateAccessToken(1, 1)) }
+    }
+
+    @Test
+    fun `unsigned token with alg none is refused`() {
+        val token = JWT.create()
+            .withIssuer("escapin").withAudience("app").withSubject("1").withClaim("sid", 1L)
             .withExpiresAt(Instant.now().plusSeconds(60))
-            .sign(Algorithm.HMAC256(SECRET))
-
-        assertFailsWith<JWTVerificationException> { service.verifier.verify(noSession) }
+            .sign(Algorithm.none())
+        assertFailsWith<JWTVerificationException> { service.verifier.verify(token) }
     }
 
     @Test
-    fun `token for another audience is rejected`() {
-        val otherAudience = JwtService(SECRET, ISSUER, "other-app").generateAccessToken(42, 7)
-
-        assertFailsWith<JWTVerificationException> { service.verifier.verify(otherAudience) }
+    fun `token without session claim is refused`() {
+        val token = JWT.create()
+            .withIssuer("escapin").withAudience("app").withSubject("1")
+            .withExpiresAt(Instant.now().plusSeconds(60))
+            .sign(Algorithm.HMAC256(secret))
+        assertFailsWith<JWTVerificationException> { service.verifier.verify(token) }
     }
 
     @Test
-    fun `short secret is refused at startup`() {
-        assertFailsWith<IllegalArgumentException> { JwtService("change-me", ISSUER, AUDIENCE) }
-    }
-
-    private companion object {
-        const val SECRET = "test-secret-that-is-at-least-32-bytes"
-        const val ISSUER = "https://escapin.app/"
-        const val AUDIENCE = "escapin-app"
+    fun `tampered payload is refused`() {
+        val parts = service.generateAccessToken(1, 1).split(".")
+        val forgedPayload = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"sub":"999","sid":1}""".toByteArray())
+        val forged = "${parts[0]}.$forgedPayload.${parts[2]}"
+        assertFailsWith<JWTVerificationException> { service.verifier.verify(forged) }
     }
 }

@@ -1,27 +1,173 @@
 openapi: "3.0.3"
 info:
   title: "Escapin API"
-  description: "Escapin API"
+  description: |
+    API of the Escapin app: pins and memories on a map, shared with friends.
+
+    General rules:
+    - Every route under /api/v1 needs the header "Authorization: Bearer <accessToken>", except the ones marked public.
+    - Errors use the problem format (content type application/problem+json), see the ProblemDetail schema.
+      The "code" field is stable and made for the app, the "detail" field is only for humans.
+    - Access tokens last 15 minutes. Refresh tokens last 15 days and work only once.
+    - Responses with tokens or private data send "Cache-Control: no-store".
   version: "1.0.0"
 servers:
-  - url: "http://0.0.0.0:8080/api/v1"
+  - url: "http://localhost:8080/api/v1"
+tags:
+  - name: Health
+  - name: Sessions
+  - name: Auth
+  - name: Users
+  - name: Profile
+  - name: Friends
+  - name: Media
+  - name: Pins
+  - name: Geocoding
 paths:
   /:
+    servers:
+      - url: "http://localhost:8080"
     get:
-      description: "Racine de l'API"
+      tags: [Health]
+      summary: "API name"
+      description: "Public. Lives at the server root, not under /api/v1."
+      responses:
+        "200":
+          description: "API name as plain text"
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "Escapin API"
+  /health:
+    servers:
+      - url: "http://localhost:8080"
+    get:
+      tags: [Health]
+      summary: "Liveness check"
+      description: "Public. Answers OK when the process is running. It does not check the database."
       responses:
         "200":
           description: "OK"
           content:
             text/plain:
               schema:
-                type: "string"
+                type: string
+                example: "OK"
+  /ready:
+    servers:
+      - url: "http://localhost:8080"
+    get:
+      tags: [Health]
+      summary: "Readiness check"
+      description: "Public. Checks the database and Redis."
+      responses:
+        "200":
+          description: "Database and Redis are reachable"
+        "503":
+          description: "Database or Redis is not reachable"
+
+  /sessions:
+    post:
+      tags: [Sessions]
+      summary: "Log in with email and password"
+      description: "Public. Creates one session (one device). Limited to 5 requests per minute."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "201":
+          description: "Session created"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          description: "Wrong email or password (code invalid_credentials). Same answer if the email does not exist."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /sessions/refresh:
+    post:
+      tags: [Sessions]
+      summary: "Get new tokens"
+      description: |
+        Public, because the access token is already expired when this route is called.
+        Call it when a route answers 401 invalid_access_token.
+        The refresh token works only once: replace both stored tokens with the ones in the response.
+        Do not run two refreshes at the same time, the second one will fail.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: "New tokens"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          description: "Refresh token unknown, expired, revoked or already used (code INVALID_REFRESH_TOKEN). The user must log in again."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /sessions/logout:
+    post:
+      tags: [Sessions]
+      summary: "Log out with a refresh token"
+      description: "Public. Revokes the session of this refresh token. Always answers 204, even if the token is unknown."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "204":
+          description: "Logged out"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /sessions/current:
+    delete:
+      tags: [Sessions]
+      summary: "Log out this device"
+      description: "Revokes the current session. The access token and the refresh token are refused after this."
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: "Logged out"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /auth/google:
     post:
-      summary: "Connexion / inscription avec Google"
-      description: >
-        Échange un ID token Google contre une session Escapin (access token 15 min + refresh token 30 j).
-        Compte inconnu : 404 registration_required, puis renvoyer le même idToken avec pseudo et cguAccepted.
+      tags: [Auth]
+      summary: "Log in or sign up with Google"
+      description: |
+        Public. Exchanges a Google ID token for an Escapin session.
+        If no account is linked to this Google identity, the answer is 404 registration_required.
+        Then send the same idToken again with pseudo and cguAccepted to create the account.
+        An existing email/password account is never linked automatically (409 email_taken).
+        Limited to 20 requests per minute.
       requestBody:
         required: true
         content:
@@ -30,135 +176,607 @@ paths:
               $ref: "#/components/schemas/GoogleAuthRequest"
       responses:
         "200":
-          description: "Connecté"
+          description: "Logged in (or account created)"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthResponse"
         "400":
-          description: "Corps invalide (malformed_request)"
+          $ref: "#/components/responses/MalformedRequest"
         "401":
-          description: "ID token invalide ou expiré (invalid_google_token)"
+          description: "Google ID token invalid or expired (code invalid_google_token)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "404":
-          description: "Aucun compte lié : envoyer pseudo + cguAccepted (registration_required)"
+          description: "No account linked, send pseudo and cguAccepted (code registration_required)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "409":
-          description: "E-mail déjà utilisé par un compte mot de passe (email_taken) ou pseudo pris (pseudo_taken)"
+          description: "Email already used by another account (email_taken) or pseudo taken (pseudo_taken)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "422":
-          description: "Pseudo invalide/réservé ou CGU non acceptées (validation_failed)"
+          $ref: "#/components/responses/ValidationFailed"
         "429":
-          description: "Trop de requêtes (rate_limited)"
+          $ref: "#/components/responses/TooManyRequests"
         "503":
-          description: "Clés publiques Google injoignables (google_unavailable) ou base indisponible (database_unavailable)"
+          description: "Google keys not reachable (code google_unavailable)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /auth/github:
+    get:
+      tags: [Auth]
+      summary: "Start the GitHub login"
+      description: "Public. Open it in a browser. The server redirects to GitHub, then GitHub calls /auth/github/callback."
+      responses:
+        "302":
+          description: "Redirect to GitHub"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /auth/github/callback:
+    get:
+      tags: [Auth]
+      summary: "GitHub login callback"
+      description: |
+        Public. Called by GitHub, not by the app.
+        Redirects to the app deep link: escapin://auth?code=... on success,
+        or escapin://auth?error=oauth_failed or error=login_failed on failure.
+        The code works once and lasts 60 seconds.
+      responses:
+        "302":
+          description: "Redirect to the app deep link"
   /auth/github/exchange:
     post:
-      summary: "Échange le code reçu après la connexion GitHub"
-      description: >
-        Après GET /auth/github, le serveur redirige vers escapin://auth?code=… (code à usage unique, 60 s).
-        L'app envoie ce code ici pour obtenir ses jetons : ils ne passent jamais dans une URL.
+      tags: [Auth]
+      summary: "Exchange the GitHub login code for tokens"
+      description: "Public. The tokens never travel in a URL: the app sends the one time code here."
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [code]
-              properties:
-                code:
-                  type: string
-                deviceName:
-                  type: string
+              $ref: "#/components/schemas/GithubExchangeRequest"
       responses:
         "200":
-          description: "Connecté"
+          description: "Logged in"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/TokenResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
-          description: "Code invalide, expiré ou déjà utilisé (invalid_login_code)"
+          description: "Code invalid, expired or already used (code invalid_login_code)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "429":
-          description: "Trop de requêtes (rate_limited)"
-  /sessions/refresh:
+          $ref: "#/components/responses/TooManyRequests"
+
+  /users:
     post:
-      summary: "Renouvelle les jetons"
-      description: >
-        À appeler quand une route protégée répond 401 invalid_access_token.
-        Le refresh token est à usage unique : remplacer les deux jetons stockés par ceux de la réponse.
-        Réutiliser un ancien refresh token révoque toute la session (vol probable).
-        Ne jamais lancer deux refresh en parallèle.
+      tags: [Users]
+      summary: "Create an account with email and password"
+      description: "Public. Limited to 5 requests per minute. The password is checked against known data leaks."
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [refreshToken]
-              properties:
-                refreshToken:
-                  type: string
+              $ref: "#/components/schemas/RegisterRequest"
       responses:
-        "200":
-          description: "Nouveaux jetons"
+        "201":
+          description: "Account created"
+          headers:
+            Location:
+              description: "URL of the new user"
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TokenResponse"
-        "401":
-          description: "Refresh token invalide, expiré ou révoqué : reconnexion nécessaire (invalid_refresh_token)"
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "409":
+          description: "pseudo_taken, email_taken, compromised_password or account_exists (race between two requests)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
         "429":
-          description: "Trop de requêtes (rate_limited)"
-  /sessions/current:
-    delete:
-      summary: "Logout de cet appareil"
-      description: "Révoque la session : l'access token et le refresh token sont refusés immédiatement."
-      security:
-        - bearerAuth: []
+          $ref: "#/components/responses/TooManyRequests"
+  /pseudo-availability:
+    get:
+      tags: [Users]
+      summary: "Check if a pseudo is free"
+      description: "Public. Limited to 30 requests per minute."
+      parameters:
+        - name: pseudo
+          in: query
+          required: true
+          schema:
+            type: string
       responses:
-        "204":
-          description: "Déconnecté"
-        "401":
-          description: "Access token absent, invalide ou expiré (invalid_access_token)"
-  /sessions:
-    delete:
-      summary: "Logout de tous les appareils"
-      security:
-        - bearerAuth: []
-      responses:
-        "204":
-          description: "Toutes les sessions sont révoquées"
-        "401":
-          description: "Access token absent, invalide ou expiré (invalid_access_token)"
+        "200":
+          description: "Availability"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PseudoAvailabilityResponse"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /me:
     get:
-      summary: "Profil de l'utilisateur connecté"
+      tags: [Users]
+      summary: "Short profile of the current user"
       security:
         - bearerAuth: []
       responses:
         "200":
-          description: "Profil"
+          description: "Current user"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
         "401":
-          description: "Access token absent, invalide ou expiré, ou session révoquée (invalid_access_token) : tenter /sessions/refresh"
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "The user no longer exists"
+  /users/search:
+    get:
+      tags: [Friends]
+      summary: "Search users by pseudo"
+      description: "Returns at most 20 users, sorted by pseudo, without the current user. The text must have at least 2 characters or the list is empty. Limited to 30 requests per minute."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Matching users"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Friend"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /users/me:
+    get:
+      tags: [Profile]
+      summary: "Full profile of the current user"
+      description: "Avatar and banner are signed URLs that expire after 1 hour. Limited to 10 requests per minute."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Profile"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ProfileNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /users/{pseudo}:
+    get:
+      tags: [Profile]
+      summary: "Public profile of another user"
+      description: "Limited to 5 requests per 5 minutes."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: pseudo
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Public profile"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProfileResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/ProfileNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /users/me/change-data:
+    patch:
+      tags: [Profile]
+      summary: "Update the profile of the current user"
+      description: "Only the fields that are sent are changed. Avatar and banner must be your own media of kind avatar and banner. Limited to 5 requests per minute."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: "Updated profile"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "Media not found, not yours or of the wrong kind (code media_not_found)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /me/friends:
+    get:
+      tags: [Friends]
+      summary: "List my friends"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Friends"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Friend"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /me/friends/{friendId}:
+    post:
+      tags: [Friends]
+      summary: "Remove a friend"
+      description: "Uses POST on purpose in the current API."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FriendId"
+      responses:
+        "204":
+          description: "Friend removed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "This user is not a friend (code friend_not_found)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /me/friend-requests:
+    get:
+      tags: [Friends]
+      summary: "List friend requests I received"
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Users who sent me a request"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Friend"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /friend-requests/{friendId}:
+    post:
+      tags: [Friends]
+      summary: "Send a friend request"
+      description: |
+        If this user already sent me a request, it is accepted at once (outcome ACCEPTED, status 200).
+        Otherwise the request is created (outcome SENT, status 201).
+        Limited to 20 requests per hour.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FriendId"
+      responses:
+        "200":
+          description: "The other user had already sent a request: you are now friends"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendRequestOutcomeResponse"
+        "201":
+          description: "Request sent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendRequestOutcomeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: "already_friends or request_already_sent"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "friendId is not a number, or it is your own id (code self_request)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /me/friend-requests/{friendId}/accept:
+    post:
+      tags: [Friends]
+      summary: "Accept a friend request"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FriendId"
+      responses:
+        "204":
+          description: "Request accepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/RequestNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /me/friend-requests/{friendId}:
+    post:
+      tags: [Friends]
+      summary: "Refuse a friend request"
+      description: "The request is deleted and the sender is not told. Uses POST on purpose in the current API."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FriendId"
+      responses:
+        "204":
+          description: "Request refused"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/RequestNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /media:
+    post:
+      tags: [Media]
+      summary: "Upload an image"
+      description: |
+        Send multipart/form-data with the fields "kind" and "file".
+        Only real JPEG and PNG images are accepted, up to 10 MB.
+        The server fixes the orientation, resizes the image (2048 px max) and saves it as JPEG without metadata, with a 400 px thumbnail.
+        A media that is never linked to a profile or a pin is deleted after 24 hours.
+        Limited to 20 requests per minute.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [kind, file]
+              properties:
+                kind:
+                  $ref: "#/components/schemas/MediaKind"
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: "Media stored"
+          headers:
+            Location:
+              description: "URL of the media"
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaDto"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: "File too large (code file_too_large)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "415":
+          description: "Not multipart (unsupported_media_type) or not a valid JPEG or PNG (unsupported_image_type)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "Missing or wrong fields (validation_failed) or image sides too large (image_dimensions_too_large)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /media/{id}:
+    get:
+      tags: [Media]
+      summary: "Get a media with fresh signed URLs"
+      description: "Avatars and banners are visible to everyone. Pin photos and trip covers only to their owner."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "200":
+          description: "Media"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaDto"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/MediaNotFound"
+    delete:
+      tags: [Media]
+      summary: "Delete one of my media"
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "204":
+          description: "Media deleted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/MediaNotFound"
+
+  /pins:
+    post:
+      tags: [Pins]
+      summary: "Create a pin"
+      description: |
+        Participants must be your friends.
+        Each photo must be one of your own pin_photo uploads that is not used by another pin yet.
+        Limited to 20 requests per minute.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePinRequest"
+      responses:
+        "201":
+          description: "Pin created"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PinDto"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /me/pins:
+    get:
+      tags: [Pins]
+      summary: "List my pins"
+      description: "Newest first. Limited to 60 requests per minute."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "My pins"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PinDto"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /me/friends/pins:
+    get:
+      tags: [Pins]
+      summary: "List the pins of my friends"
+      description: "Pins with visibility private are never returned. Newest first. Limited to 60 requests per minute."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Friends pins"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PinDto"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
   /geocode:
     get:
-      summary: "Géocode une adresse saisie librement"
-      description: >
-        Renvoie jusqu'à 5 candidats Nominatim, dans l'ordre de pertinence, pour que l'utilisateur choisisse le lieu du pin.
-        Les candidats à moins de 10 km d'un candidat mieux classé sont retirés (doublons) ; les labels sont distincts.
-        Réponses mises en cache (90 j, 1 j si introuvable). Nominatim est limité à 1 requête/s pour tout le serveur :
-        une requête hors cache attend son tour dans une file (10 requêtes et 10 s d'attente au plus, sinon GEOCODER_BUSY).
-        Seul `q` est lu : tout autre paramètre est ignoré.
+      tags: [Geocoding]
+      summary: "Search an address"
+      description: |
+        Returns up to 5 candidates from Nominatim, best match first, so the user can choose the place of a pin.
+        Candidates less than 10 km from a better ranked one are removed, and labels are made unique.
+        Answers are cached for 90 days (1 day when nothing is found).
+        Nominatim allows 1 request per second for the whole server, so a request that is not cached waits in a queue
+        (10 requests and 10 seconds at most, then GEOCODER_BUSY).
+        Only q is read, other parameters are ignored. This route does not use the problem format.
+        Limited to 30 requests per minute.
       security:
         - bearerAuth: []
       parameters:
         - name: q
           in: query
           required: true
-          description: "Texte libre, 2 à 200 caractères après trim (ex. \"Corfou Grèce\", \"rue Trieu Kaisin 21 Charleroi\")"
+          description: "Free text, 2 to 200 characters after trim. Example: Corfu Greece"
           schema:
             type: string
       responses:
         "200":
-          description: "Candidats"
+          description: "Candidates"
           content:
             application/json:
               schema:
@@ -166,39 +784,166 @@ paths:
                 items:
                   $ref: "#/components/schemas/GeocodeResult"
         "400":
-          description: "q absent, trop court ou trop long (invalid_query)"
+          description: "q missing, too short or too long (code invalid_query)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
         "401":
-          description: "Access token absent, invalide ou expiré (invalid_access_token)"
+          $ref: "#/components/responses/Unauthorized"
         "404":
-          description: "Aucun résultat : {\"error\": \"ADDRESS_NOT_FOUND\"}"
+          description: "Nothing found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeocodeErrorResponse"
+              example:
+                error: "ADDRESS_NOT_FOUND"
         "429":
-          description: "Trop de requêtes (rate_limited)"
+          $ref: "#/components/responses/TooManyRequests"
         "503":
-          description: >
-            {"error": "GEOCODER_UNAVAILABLE"} : Nominatim injoignable ou trop lent (après un nouvel essai), en erreur ou
-            réponse illisible. {"error": "GEOCODER_BUSY"} : file d'attente Nominatim pleine ou attente trop longue,
-            réessayer après Retry-After secondes.
+          description: |
+            GEOCODER_UNAVAILABLE: Nominatim is not reachable, too slow, in error or sent an unreadable answer (after one retry).
+            GEOCODER_BUSY: the Nominatim queue is full or the wait was too long, try again after Retry-After seconds.
           headers:
             Retry-After:
-              description: "Uniquement pour GEOCODER_BUSY : secondes avant de réessayer"
+              description: "Only with GEOCODER_BUSY: seconds to wait"
               schema:
                 type: integer
                 example: 5
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-                    enum: [GEOCODER_UNAVAILABLE, GEOCODER_BUSY]
+                $ref: "#/components/schemas/GeocodeErrorResponse"
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  parameters:
+    FriendId:
+      name: friendId
+      in: path
+      required: true
+      description: "Id of the other user"
+      schema:
+        type: integer
+        format: int64
+    MediaId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    MalformedRequest:
+      description: "Body missing, not JSON or with missing fields (code malformed_request)"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Unauthorized:
+      description: "Access token missing, invalid, expired or revoked (code invalid_access_token). Try /sessions/refresh."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    ValidationFailed:
+      description: "One or more fields are invalid (code validation_failed). See the errors list."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    TooManyRequests:
+      description: "Rate limit reached (code rate_limited)"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    ProfileNotFound:
+      description: "Profile not found"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    RequestNotFound:
+      description: "No pending request from this user (code request_not_found)"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    MediaNotFound:
+      description: "Media not found or not visible for you (code media_not_found)"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
   schemas:
+    ProblemDetail:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          example: "about:blank"
+        title:
+          type: string
+          example: "Unprocessable Entity"
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+        code:
+          type: string
+          description: "Stable error code for the app"
+          example: "validation_failed"
+        errors:
+          type: array
+          description: "Only for validation errors"
+          items:
+            $ref: "#/components/schemas/FieldError"
+    FieldError:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+          example: "pseudo"
+        code:
+          type: string
+          example: "invalid_format"
+        message:
+          type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        deviceName:
+          type: string
+          description: "Name of the device, for the session"
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+    GithubExchangeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          description: "One time code from the deep link, valid for 60 seconds"
+        deviceName:
+          type: string
     GoogleAuthRequest:
       type: object
       required: [idToken]
@@ -207,58 +952,327 @@ components:
           type: string
         pseudo:
           type: string
-          description: "Seulement à l'inscription"
+          description: "Only to sign up"
         cguAccepted:
           type: boolean
-          description: "Seulement à l'inscription, doit valoir true"
+          description: "Only to sign up, must be true"
         deviceName:
           type: string
-          description: "Nom de l'appareil, affiché dans la liste des sessions"
     TokenResponse:
       type: object
+      required: [accessToken, refreshToken, expiresIn]
       properties:
         accessToken:
           type: string
-          description: "JWT à envoyer dans Authorization: Bearer"
+          description: "JWT to send in Authorization: Bearer"
         refreshToken:
           type: string
-          description: "À stocker chiffré (EncryptedSharedPreferences / Keystore)"
+          description: "Store it encrypted (Android Keystore)"
         expiresIn:
           type: integer
           format: int64
-          description: "Durée de vie de l'access token, en secondes"
+          description: "Lifetime of the access token in seconds"
+          example: 900
     AuthResponse:
+      allOf:
+        - $ref: "#/components/schemas/TokenResponse"
+        - type: object
+          required: [user]
+          properties:
+            user:
+              $ref: "#/components/schemas/UserResponse"
+    RegisterRequest:
+      type: object
+      required: [pseudo, email, password, cguAccepted]
+      properties:
+        pseudo:
+          type: string
+          description: "3 to 30 characters: lowercase letters, digits, _ or ."
+          example: "tamara.a"
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          description: "8 to 128 characters"
+        name:
+          type: string
+          maxLength: 50
+        surname:
+          type: string
+          maxLength: 50
+        cguAccepted:
+          type: boolean
+          description: "Must be true"
+    UserResponse:
+      type: object
+      required: [id, pseudo]
+      properties:
+        id:
+          type: integer
+          format: int64
+        pseudo:
+          type: string
+        name:
+          type: string
+          nullable: true
+        surname:
+          type: string
+          nullable: true
+    PseudoAvailabilityResponse:
+      type: object
+      required: [pseudo, available]
+      properties:
+        pseudo:
+          type: string
+        available:
+          type: boolean
+    MeResponse:
+      type: object
+      required: [id, pseudo]
+      properties:
+        id:
+          type: integer
+          format: int64
+        pseudo:
+          type: string
+        email:
+          type: string
+          nullable: true
+        name:
+          type: string
+          nullable: true
+        surname:
+          type: string
+          nullable: true
+        avatarMediaId:
+          type: string
+          nullable: true
+          description: "Media id (not a URL)"
+    ProfileResponse:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+          nullable: true
+        name:
+          type: string
+          nullable: true
+        pseudo:
+          type: string
+        surname:
+          type: string
+          nullable: true
+        homeCity:
+          type: string
+          nullable: true
+        avatarMediaId:
+          type: string
+          nullable: true
+          description: "Signed URL of the avatar (the field name says id, the value is a URL)"
+        bannerMediaId:
+          type: string
+          nullable: true
+          description: "Signed URL of the banner (the field name says id, the value is a URL)"
+    PublicProfileResponse:
       type: object
       properties:
-        accessToken:
+        name:
           type: string
-        refreshToken:
+          nullable: true
+        pseudo:
           type: string
-        expiresIn:
+        surname:
+          type: string
+          nullable: true
+        avatarMediaId:
+          type: string
+          nullable: true
+          description: "Signed URL of the avatar"
+        bannerMediaId:
+          type: string
+          nullable: true
+          description: "Signed URL of the banner"
+    UpdateProfileRequest:
+      type: object
+      description: "All fields are optional, only the ones sent are changed"
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        surname:
+          type: string
+        homeCity:
+          type: string
+        pseudo:
+          type: string
+        avatarMediaId:
+          type: string
+          format: uuid
+          description: "Id of one of my media of kind avatar"
+        bannerMediaId:
+          type: string
+          format: uuid
+          description: "Id of one of my media of kind banner"
+    Friend:
+      type: object
+      required: [id, pseudo]
+      properties:
+        id:
           type: integer
           format: int64
-        user:
-          type: object
-          properties:
-            id:
-              type: integer
-              format: int64
-            pseudo:
-              type: string
-            name:
-              type: string
-            surname:
-              type: string
+        pseudo:
+          type: string
+        name:
+          type: string
+          nullable: true
+        avatarMediaId:
+          type: string
+          nullable: true
+          description: "Media id (not a URL), use GET /media/{id} to get a URL"
+    FriendRequestOutcomeResponse:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [SENT, ACCEPTED]
+    MediaKind:
+      type: string
+      enum: [avatar, banner, pin_photo, voyage_cover]
+    MediaDto:
+      type: object
+      required: [id, kind, url, width, height, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/MediaKind"
+        url:
+          type: string
+          description: "Signed URL of the full image"
+        thumbnailUrl:
+          type: string
+          nullable: true
+        width:
+          type: integer
+        height:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+          description: "When the signed URLs stop working (1 hour)"
+    Visibility:
+      type: string
+      enum: [friends, private, public]
+    CreatePinRequest:
+      type: object
+      required: [title, latitude, longitude]
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        place:
+          type: string
+          maxLength: 300
+          description: "Taken from the chosen GET /geocode result"
+        countryCode:
+          type: string
+          description: "ISO 3166-1 alpha-2, for example be"
+        pinDate:
+          type: string
+          format: date
+          description: "YYYY-MM-DD, today if missing, at most one day in the future"
+        description:
+          type: string
+          maxLength: 2000
+        participantIds:
+          type: array
+          maxItems: 20
+          description: "Ids of friends"
+          items:
+            type: integer
+            format: int64
+        mediaIds:
+          type: array
+          maxItems: 10
+          description: "Ids of pin_photo media, in display order"
+          items:
+            type: string
+            format: uuid
+        visibility:
+          $ref: "#/components/schemas/Visibility"
+    PinDto:
+      type: object
+      required: [id, owner, title, latitude, longitude, pinDate, visibility, favorite, createdAt, participants, photos]
+      properties:
+        id:
+          type: integer
+          format: int64
+        owner:
+          $ref: "#/components/schemas/Friend"
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        place:
+          type: string
+          nullable: true
+        countryCode:
+          type: string
+          nullable: true
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+        pinDate:
+          type: string
+          format: date
+        visibility:
+          $ref: "#/components/schemas/Visibility"
+        favorite:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        participants:
+          type: array
+          items:
+            $ref: "#/components/schemas/Friend"
+        photos:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaDto"
     GeocodeResult:
       type: object
+      required: [label, name, lat, lon, boundingBox, type]
       properties:
         label:
           type: string
-          description: "Nom + localité si différente + pays (+ région pour départager des homonymes) ; distinct entre candidats"
+          description: "Name, then the town if different, then the country (and the region to tell two same names apart). Unique in one answer."
           example: "Rue Trieu Kaisin 21, Charleroi, Belgique"
         name:
           type: string
-          description: "Nom court du lieu (name Nominatim, sinon rue + numéro, sinon localité)"
+          description: "Short name of the place, to use as a title"
           example: "Rue Trieu Kaisin 21"
         lat:
           type: number
@@ -267,37 +1281,34 @@ components:
           type: number
           format: double
         boundingBox:
-          type: object
-          properties:
-            minLat:
-              type: number
-              format: double
-            maxLat:
-              type: number
-              format: double
-            minLon:
-              type: number
-              format: double
-            maxLon:
-              type: number
-              format: double
+          $ref: "#/components/schemas/BoundingBox"
         type:
           type: string
-          description: "addresstype Nominatim (city, town, village, island, road, building…)"
+          description: "Nominatim address type (city, town, village, island, road, building...)"
         countryCode:
           type: string
           nullable: true
-          description: "ISO 3166-1 alpha-2 en majuscules (BE, GR…)"
-    PingResponse:
+          description: "ISO 3166-1 alpha-2 in uppercase (BE, GR)"
+    BoundingBox:
       type: object
+      required: [minLat, maxLat, minLon, maxLon]
       properties:
-        status:
-          type: string
-    DbCheckResponse:
+        minLat:
+          type: number
+          format: double
+        maxLat:
+          type: number
+          format: double
+        minLon:
+          type: number
+          format: double
+        maxLon:
+          type: number
+          format: double
+    GeocodeErrorResponse:
       type: object
+      required: [error]
       properties:
-        status:
+        error:
           type: string
-        userCount:
-          type: integer
-          format: int64
+          enum: [ADDRESS_NOT_FOUND, GEOCODER_UNAVAILABLE, GEOCODER_BUSY]

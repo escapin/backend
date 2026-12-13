@@ -22,7 +22,7 @@ API REST de l'app mobile Escapin (épingler ses voyages sur une carte et les par
 
 État de la branche `main`.
 
-- **Comptes** : inscription par e-mail et mot de passe (8 à 128 caractères, hashé en Argon2, refusé s'il figure dans `common-passwords.txt`), vérification de disponibilité d'un pseudo, profil de l'utilisateur connecté.
+- **Comptes** : inscription par e-mail et mot de passe (8 à 128 caractères, hashé en Argon2, refusé s'il figure dans une fuite connue : vérification Have I Been Pwned, avec repli hors ligne sur `common-passwords.txt` si le service est injoignable), vérification de disponibilité d'un pseudo, profil de l'utilisateur connecté.
 - **Sessions** : access token JWT HS256 (15 min par défaut) + refresh token (15 jours, stocké haché, renouvelé à chaque refresh). Une session par appareil, révocable ; la révocation est vérifiée dans Redis à chaque requête.
 - **Connexion Google** : vérification de l'ID token Google (JWKS) ; un compte Google inconnu reçoit `404 registration_required` et doit renvoyer la requête avec `pseudo` et `cguAccepted`.
 - **Connexion GitHub** : flow OAuth2 serveur, puis redirection vers l'app (`APP_REDIRECT_URI`) avec un code à usage unique valable 60 s, échangé contre des tokens.
@@ -168,7 +168,7 @@ curl http://localhost:8080/health   # OK
 curl -i http://localhost:8080/ready # 200 si PostgreSQL et Redis répondent, 503 sinon
 ```
 
-Swagger UI (si `SWAGGER_ENABLED=true`) : <http://localhost:8080/openapi>. Il décrit une partie des routes seulement (`src/main/resources/documentation.yaml`) ; le tableau [Endpoints](#endpoints) est complet.
+Swagger UI (si `SWAGGER_ENABLED=true`) : <http://localhost:8080/openapi>. Il décrit toutes les routes (`src/main/resources/documentation.yaml`), avec leurs schémas et leurs codes d'erreur ; le tableau [Endpoints](#endpoints) en donne le résumé.
 
 Premier appel authentifié :
 
@@ -192,20 +192,26 @@ Le dossier `postman/` contient deux collections (géocodage ; pins : comptes tes
 ./gradlew test
 ```
 
-- Sans `TEST_DB_URL`, les tests qui ont besoin de PostgreSQL (`GoogleServiceTest`, `GeocodeCacheRepositoryTest`) sont **ignorés**.
-- `ServerTest` charge `application.yaml` : il faut avoir exporté les variables de `.env` (voir [Lancement](#lancement)), sinon il échoue sur `Required environment variable "ENDPOINT_URL_S3" not found`.
+Les tests sont dans `src/test/kotlin/`, en miroir des packages de `src/main/kotlin/`. Ils ne demandent ni PostgreSQL, ni Redis, ni variables d'environnement : ils testent la logique pure et les composants sécurité.
 
-Suite complète, avec PostgreSQL démarré et les variables exportées :
+| Zone | Ce qui est vérifié |
+|---|---|
+| `security/` | tokens aléatoires et hash, JWT d'accès (expiré, mauvaise audience ou émetteur, signature falsifiée, `alg: none`, claim `sid` absent), Argon2id, révocation de session |
+| `features/auth/google/` | ID token Google : signature, algorithme, audience, expiration, e-mail non vérifié, clé inconnue, panne de Google |
+| `features/auth/github/` | code de login à usage unique : une seule utilisation, expiration, entrées invalides |
+| `features/users/validators/` | règles d'inscription : pseudo, e-mail, mot de passe, noms, CGU |
+| `features/pins/` | règles de création d'un pin : texte, coordonnées, date, visibilité, participants, photos |
+| `features/geocoding/` | validation et clé de cache, parsing Nominatim (doublons, labels, distance), file d'attente 1 req/s |
+| `features/media/` | formats d'image acceptés, limites de taille, redimensionnement, fond blanc des PNG transparents |
+| `database/`, `common/` | détection des erreurs SQL (doublon, connexion), types d'erreur de l'API |
+
+Lancer une partie seulement :
 
 ```bash
-set -a; . ./.env; set +a
-export TEST_DB_URL="r2dbc:postgresql://postgres:postgres@localhost:5432/escapin"   # identifiants inclus dans l'URL
-./gradlew test
+./gradlew test --tests "security.*"
 ```
 
-Les tests avec base insèrent des lignes à clés uniques et ne les suppriment pas : utiliser une base de dev jetable.
-
-> **Échec connu sur `main`** : `ServerTest > test endpoint returns 200 without database` appelle `GET /test`, une route qui n'existe pas ; ce test échoue toujours (résultat : 68 tests, 1 échec). Par conséquent `./gradlew build` échoue aussi. Pour compiler sans lancer les tests : `./gradlew assemble`.
+Pas encore couverts : les services qui dépendent d'un repository concret (`RefreshTokenService`, `FriendListService`, `PinService`, `ProfileService`, `GeocodeService`) et les routes HTTP.
 
 ## Architecture
 
@@ -221,11 +227,14 @@ src/main/kotlin/
 │   ├── users/            #   inscription, pseudo, /me
 │   ├── friendList/       #   amis et demandes
 │   ├── media/            #   upload, traitement d'image, stockage S3
+│   ├── pins/             #   création et lecture des pins
 │   └── geocoding/        #   client Nominatim, file d'attente 1 req/s, cache
 ├── database/             # connexion R2DBC + tables Exposed (miroir de database/init.sql)
 ├── security/             # JwtService, Argon2, hash des tokens, révocation Redis
 ├── jobs/                 # nettoyage médias orphelins (1 h) et refresh tokens expirés (6 h)
 └── common/               # erreurs (problem details), parsing, version
+
+src/test/kotlin/          # tests, en miroir des packages ci-dessus
 ```
 
 - **Base** : PostgreSQL + PostGIS via Exposed sur R2DBC (non bloquant). Le schéma de référence est `database/init.sql` ; les objets de `database/tables/` le reflètent mais ne créent rien.

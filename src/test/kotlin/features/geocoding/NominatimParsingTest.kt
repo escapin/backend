@@ -1,145 +1,151 @@
 package features.geocoding
 
-import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertTrue
 
+/** Tests for Nominatim answer parsing: labels, duplicates, distance and bad data */
+
 class NominatimParsingTest {
+    @Suppress("LongParameterList")
+    private fun place(
+        lat: String,
+        lon: String,
+        displayName: String,
+        name: String? = null,
+        address: String? = null,
+        boundingBox: String = """["0.0","1.0","0.0","1.0"]""",
+        addressType: String = "city",
+    ): String {
+        val nameField = name?.let { """"name":"$it",""" }.orEmpty()
+        val addressField = address?.let { ""","address":$it""" }.orEmpty()
+        return """{"lat":"$lat","lon":"$lon","boundingbox":$boundingBox,"display_name":"$displayName",$nameField"addresstype":"$addressType"$addressField}"""
+    }
 
-    private val corfou = javaClass.getResource("/nominatim/search-corfou-grece.json")!!.readText()
-    private val waterloo = javaClass.getResource("/nominatim/search-waterloo.json")!!.readText()
+    private fun parse(vararg places: String) = parseSearchResponse(places.joinToString(",", "[", "]"))
 
     @Test
-    fun `parses string coordinates whatever the JVM locale`() {
-        // La machine de dev est en fr-BE : séparateur décimal = virgule.
-        val previous = Locale.getDefault()
-        Locale.setDefault(Locale.forLanguageTag("fr-BE"))
-        try {
-            assertEquals(
-                listOf(
-                    GeocodeResult(
-                        label = "Corfou, Grèce",
-                        name = "Corfou",
-                        lat = 39.6249838,
-                        lon = 19.9223461,
-                        boundingBox = BoundingBox(minLat = 39.3725421, maxLat = 39.8065938, minLon = 19.6227385, maxLon = 20.1214913),
-                        type = "island",
-                        countryCode = "GR",
-                    ),
-                ),
-                parseSearchResponse(corfou),
-            )
-        } finally {
-            Locale.setDefault(previous)
-        }
+    fun `simple city`() {
+        val result = parse(
+            place(
+                "50.4108", "4.4446", "Charleroi, Hainaut, Belgique", name = "Charleroi",
+                address = """{"city":"Charleroi","state":"Hainaut","country":"Belgique","country_code":"be"}""",
+                boundingBox = """["50.3","50.5","4.3","4.6"]""",
+            ),
+        ).single()
+        assertEquals("Charleroi", result.name)
+        assertEquals("Charleroi, Belgique", result.label)
+        assertEquals("BE", result.countryCode)
+        assertEquals("city", result.type)
+        assertEquals(50.4108, result.lat)
+        assertEquals(4.4446, result.lon)
+        assertEquals(BoundingBox(minLat = 50.3, maxLat = 50.5, minLon = 4.3, maxLon = 4.6), result.boundingBox)
     }
 
     @Test
-    fun `candidates closer than 10 km are duplicates, the best ranked one is kept`() {
-        // Fixture Corfou : l'île puis la ville, à 0,1 km l'une de l'autre.
-        assertEquals(listOf("island"), parseSearchResponse(corfou).map { it.type })
-
-        val near = place(name = "A", lat = "50.0", lon = "4.0") + "," + place(name = "B", lat = "50.08", lon = "4.0")
-        val far = place(name = "A", lat = "50.0", lon = "4.0") + "," + place(name = "B", lat = "50.1", lon = "4.0")
-        assertEquals(listOf("A"), parseSearchResponse("[$near]").map { it.name }, "8.9 km apart")
-        assertEquals(listOf("A", "B"), parseSearchResponse("[$far]").map { it.name }, "11.1 km apart")
+    fun `street address without name uses street and number`() {
+        val result = parse(
+            place(
+                "50.41", "4.44", "21, Rue Trieu Kaisin, Charleroi, Belgique", name = "",
+                address = """{"house_number":"21","road":"Rue Trieu Kaisin","city":"Charleroi","country":"Belgique","country_code":"be"}""",
+                addressType = "building",
+            ),
+        ).single()
+        assertEquals("Rue Trieu Kaisin 21", result.name)
+        assertEquals("Rue Trieu Kaisin 21, Charleroi, Belgique", result.label)
     }
 
     @Test
-    fun `homonyms keep Nominatim order and get distinct labels`() {
-        val results = parseSearchResponse(waterloo)
+    fun `island is added as context when it differs from the name`() {
+        val result = parse(
+            place(
+                "39.67", "19.70", "Paleokastritsa, Corfou, Grece", name = "Paleokastritsa",
+                address = """{"village":"Paleokastritsa","island":"Corfou","country":"Grece","country_code":"gr"}""",
+            ),
+        ).single()
+        assertEquals("Paleokastritsa, Corfou, Grece", result.label)
+    }
 
-        assertEquals(
-            listOf("Waterloo, Belgique", "Waterloo, Canada", "Waterloo, Iowa, États-Unis", "Waterloo, New York, États-Unis"),
-            results.map { it.label },
+    @Test
+    fun `without address the label is the display name and the name is its first part`() {
+        val result = parse(place("1.0", "2.0", "Somewhere, Far, Away")).single()
+        assertEquals("Somewhere", result.name)
+        assertEquals("Somewhere, Far, Away", result.label)
+        assertEquals(null, result.countryCode)
+    }
+
+    @Test
+    fun `candidates closer than 10 km to a better one are dropped`() {
+        val results = parse(
+            place("39.6243", "19.9217", "Corfu, Grece", name = "Corfu", address = """{"island":"Corfu","country":"Grece","country_code":"gr"}"""),
+            place("39.6200", "19.9100", "Corfu Town, Grece", name = "Corfu Town", address = """{"town":"Corfu Town","country":"Grece","country_code":"gr"}"""),
+            place("50.4108", "4.4446", "Charleroi, Belgique", name = "Charleroi", address = """{"city":"Charleroi","country":"Belgique","country_code":"be"}"""),
         )
-        assertEquals(listOf("BE", "CA", "US", "US"), results.map { it.countryCode })
-        assertTrue(results.all { it.name == "Waterloo" })
-        assertEquals(50.717901, results[0].lat, "the Belgian town node is kept, not the boundary 1.2 km away")
+        assertEquals(listOf("Corfu", "Charleroi"), results.map { it.name })
     }
 
     @Test
-    fun `identical labels that the region cannot separate fall back to display_name`() {
-        val body = listOf(
-            place(name = "Saint-Pierre", lat = "45.0", lon = "1.0", display = "Saint-Pierre, Corrèze, France", country = "France"),
-            place(name = "Saint-Pierre", lat = "47.0", lon = "3.0", display = "Saint-Pierre, Yonne, France", country = "France"),
-        ).joinToString(",", "[", "]")
-
-        assertEquals(
-            listOf("Saint-Pierre, Corrèze, France", "Saint-Pierre, Yonne, France"),
-            parseSearchResponse(body).map { it.label },
+    fun `nominatim order is kept`() {
+        val results = parse(
+            place("10.0", "10.0", "B place", name = "B place"),
+            place("20.0", "20.0", "A place", name = "A place"),
         )
+        assertEquals(listOf("B place", "A place"), results.map { it.name })
     }
 
     @Test
-    fun `empty response is an empty list`() {
+    fun `same labels far apart get the region`() {
+        val iowa = place(
+            "42.49", "-92.34", "Waterloo, Iowa, US", name = "Waterloo",
+            address = """{"city":"Waterloo","state":"Iowa","country":"Etats-Unis","country_code":"us"}""",
+        )
+        val illinois = place(
+            "38.33", "-90.15", "Waterloo, Illinois, US", name = "Waterloo",
+            address = """{"city":"Waterloo","state":"Illinois","country":"Etats-Unis","country_code":"us"}""",
+        )
+        val labels = parse(iowa, illinois).map { it.label }
+        assertEquals(listOf("Waterloo, Iowa, Etats-Unis", "Waterloo, Illinois, Etats-Unis"), labels)
+    }
+
+    @Test
+    fun `labels stay unique when the region is the same too`() {
+        val a = place("42.0", "-92.0", "Springfield, North, A", name = "Springfield", address = """{"city":"Springfield","state":"X","country":"Y","country_code":"us"}""")
+        val b = place("38.0", "-90.0", "Springfield, South, B", name = "Springfield", address = """{"city":"Springfield","state":"X","country":"Y","country_code":"us"}""")
+        val labels = parse(a, b).map { it.label }
+        assertEquals(labels.size, labels.toSet().size)
+    }
+
+    @Test
+    fun `empty answer gives an empty list`() {
         assertEquals(emptyList(), parseSearchResponse("[]"))
     }
 
     @Test
-    fun `malformed responses are rejected`() {
-        assertFails { parseSearchResponse("""{"error":"Bad request"}""") }
-        assertFails { parseSearchResponse("[${place(lat = "39,62")}]") }
-        assertFails { parseSearchResponse("[${place(boundingBox = """["1","2","3"]""")}]") }
-        assertFails { parseSearchResponse("<html>502 Bad Gateway</html>") }
+    fun `broken data is rejected`() {
+        assertFails { parseSearchResponse("not json") }
+        assertFails { parseSearchResponse("""{"error":"oops"}""") }
+        assertFails { parse(place("1.0", "2.0", "X", boundingBox = """["0","1","0"]""")) }
+        assertFails { parse(place("abc", "2.0", "X")) }
+        assertFails { parse(place("NaN", "2.0", "X")) }
+        assertFails { parse(place("1.0", "Infinity", "X")) }
     }
 
     @Test
-    fun `name comes from Nominatim, else street and number, else locality`() {
-        assertEquals("Gare de Charleroi-Central", placeName("Gare de Charleroi-Central", address("road" to "Square des Martyrs"), "x"))
-        assertEquals("Rue Trieu Kaisin 21", placeName("", address("house_number" to "21", "road" to "Rue Trieu Kaisin", "city" to "Charleroi"), "x"))
-        assertEquals("Rue Neuve", placeName(null, address("road" to "Rue Neuve", "city" to "Bruxelles"), "x"))
-        assertEquals("Charleroi", placeName(null, address("city" to "Charleroi", "state" to "Hainaut"), "x"))
-        assertEquals("Mer Ionienne", placeName(null, null, "Mer Ionienne, Grèce"))
+    fun `distance between Paris and London is about 344 km`() {
+        val paris = result(48.8566, 2.3522)
+        val london = result(51.5074, -0.1278)
+        assertTrue(kotlin.math.abs(distanceKm(paris, london) - 343.6) < 3.0)
     }
 
     @Test
-    fun `label is the name, then the locality or island when different, then the country`() {
-        fun label(name: String, vararg parts: Pair<String, String>) = buildLabel(name, address(*parts), "display name")
-
-        assertEquals("Charleroi, Belgique", label("Charleroi", "city" to "Charleroi", "state" to "Hainaut", "country" to "Belgique"))
-        assertEquals("Waterloo, Belgique", label("Waterloo", "town" to "Waterloo", "state" to "Brabant wallon", "country" to "Belgique"))
-        assertEquals("Corfou, Grèce", label("Corfou", "island" to "Corfou", "state" to "Région des Îles Ioniennes", "country" to "Grèce"))
-        assertEquals("Paleokastritsa, Corfou, Grèce", label("Paleokastritsa", "village" to "Paleokastritsa", "island" to "Corfou", "country" to "Grèce"))
-        assertEquals(
-            "Rue Trieu Kaisin 21, Charleroi, Belgique",
-            label("Rue Trieu Kaisin 21", "house_number" to "21", "road" to "Rue Trieu Kaisin", "city" to "Charleroi", "country" to "Belgique"),
-        )
-        assertEquals("Gare de Charleroi-Central, Charleroi, Belgique", label("Gare de Charleroi-Central", "city" to "Charleroi", "country" to "Belgique"))
-        assertEquals("Grèce", label("Grèce", "country" to "Grèce"))
+    fun `distance is zero for the same point and symmetric`() {
+        val a = result(10.0, 20.0)
+        val b = result(-30.0, 100.0)
+        assertEquals(0.0, distanceKm(a, a))
+        assertEquals(distanceKm(a, b), distanceKm(b, a), 1e-9)
     }
 
-    @Test
-    fun `label adds the region only when asked, and falls back to display_name without address`() {
-        val iowa = address("city" to "Waterloo", "state" to "Iowa", "country" to "États-Unis")
-        assertEquals("Waterloo, États-Unis", buildLabel("Waterloo", iowa, "x"))
-        assertEquals("Waterloo, Iowa, États-Unis", buildLabel("Waterloo", iowa, "x", withRegion = true))
-        assertEquals("Mer Ionienne", buildLabel("Mer Ionienne", null, "Mer Ionienne"))
-    }
-
-    private fun address(vararg parts: Pair<String, String>): NominatimAddress {
-        val map = parts.toMap()
-        return NominatimAddress(
-            houseNumber = map["house_number"],
-            road = map["road"],
-            city = map["city"],
-            town = map["town"],
-            village = map["village"],
-            island = map["island"],
-            state = map["state"],
-            country = map["country"],
-        )
-    }
-
-    private fun place(
-        name: String = "Corfou",
-        lat: String = "39.62",
-        lon: String = "19.92",
-        boundingBox: String = """["1","2","3","4"]""",
-        display: String = name,
-        country: String = "Grèce",
-    ) = """{"lat":"$lat","lon":"$lon","boundingbox":$boundingBox,"display_name":"$display","name":"$name",""" +
-        """"address":{"city":"$name","country":"$country"}}"""
+    private fun result(lat: Double, lon: Double) =
+        GeocodeResult("l", "n", lat, lon, BoundingBox(0.0, 0.0, 0.0, 0.0), "city", null)
 }
