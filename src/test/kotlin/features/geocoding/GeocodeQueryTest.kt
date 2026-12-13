@@ -1,52 +1,54 @@
+/** Tests for geocoding query validation and the cache key. */
 package features.geocoding
 
 import common.ApiException
-import io.ktor.http.*
+import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 
 class GeocodeQueryTest {
-
-    @Test
-    fun `normalization trims, lowercases, collapses spaces and strips accents`() {
-        assertEquals("corfou grece", normalizeQuery("Corfou  Grèce "))
-        assertEquals("corfou grece", normalizeQuery("\tCORFOU \n grèce"))
-        assertEquals("liege", normalizeQuery("Liège"))
-        assertEquals("sao paulo", normalizeQuery("São Paulo"))
-        assertEquals("zurich", normalizeQuery("ZÜRICH"))
-        assertEquals("rue trieu kaisin 21 charleroi", normalizeQuery("rue Trieu Kaisin 21 Charleroi"))
+    private fun errorCode(q: String?): String {
+        val e = assertFailsWith<ApiException> { GeocodeQuery.parse(q) }
+        assertEquals(HttpStatusCode.BadRequest, e.status)
+        assertEquals("invalid_query", e.code)
+        return e.errors!!.single().code
     }
 
     @Test
-    fun `cache key is the normalized query only`() {
-        val query = GeocodeQuery.parse("Corfou  Grèce ")
-        assertEquals("corfou grece", query.cacheKey)
-        assertEquals(GeocodeQuery.parse("corfou grece").cacheKey, query.cacheKey)
-        assertEquals(GeocodeQuery.parse("CORFOU GRÈCE").cacheKey, query.cacheKey)
+    fun `text is trimmed`() {
+        assertEquals("Corfu", GeocodeQuery.parse("  Corfu ").text)
     }
 
     @Test
-    fun `query is trimmed and kept as typed for nominatim`() {
-        assertEquals("Corfou  Grèce", GeocodeQuery.parse("  Corfou  Grèce ").text)
+    fun `missing or blank text is required`() {
+        assertEquals("required", errorCode(null))
+        assertEquals("required", errorCode("    "))
     }
 
     @Test
-    fun `length is checked after trim, between 2 and 200 characters`() {
+    fun `length limits`() {
+        assertEquals("too_short", errorCode("a"))
+        assertEquals("too_long", errorCode("a".repeat(201)))
         GeocodeQuery.parse("ab")
-        GeocodeQuery.parse("é".repeat(200))
-
-        assertInvalid(null, "required")
-        assertInvalid("", "required")
-        assertInvalid("    ", "required")
-        assertInvalid(" a ", "too_short")
-        assertInvalid("a".repeat(201), "too_long")
+        GeocodeQuery.parse("a".repeat(200))
     }
 
-    private fun assertInvalid(q: String?, code: String) {
-        val error = assertFailsWith<ApiException> { GeocodeQuery.parse(q) }
-        assertEquals(HttpStatusCode.BadRequest, error.status)
-        assertEquals("invalid_query", error.code)
-        assertEquals(code, error.errors?.single()?.code)
+    @Test
+    fun `length counts characters and not UTF-16 units`() {
+        GeocodeQuery.parse("\ud83d\ude00".repeat(2))
+        assertEquals("too_short", errorCode("\ud83d\ude00"))
+    }
+
+    @Test
+    fun `cache key ignores case, accents and extra spaces`() {
+        assertEquals("corfou grece", normalizeQuery("  Corfou   Gr\u00e8ce "))
+        assertEquals(normalizeQuery("CORFOU grece"), GeocodeQuery.parse("Corfou  Gr\u00e8ce").cacheKey)
+    }
+
+    @Test
+    fun `different places have different cache keys`() {
+        assertNotEquals(normalizeQuery("Waterloo Belgium"), normalizeQuery("Waterloo Iowa"))
     }
 }

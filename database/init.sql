@@ -1,8 +1,6 @@
--- La base se crée à part (psql ne peut pas changer de base au milieu d'un script sans \c) :
---   CREATE DATABASE escapin;
---   \c escapin
+-- Run CREATE DATABASE escapin and \c escapin before this script.
 
--- Nécessaire pour le type GEOGRAPHY
+-- Needed for the GEOGRAPHY type.
 CREATE EXTENSION IF NOT EXISTS postgis;
 
 CREATE TYPE visibility_type AS ENUM ('friends', 'private', 'public');
@@ -55,7 +53,7 @@ ALTER TABLE users
     ADD CONSTRAINT users_avatar_media_fk FOREIGN KEY (avatar_media_id) REFERENCES media(id) ON DELETE SET NULL,
     ADD CONSTRAINT users_banner_media_fk FOREIGN KEY (banner_media_id) REFERENCES media(id) ON DELETE SET NULL;
 
--- Créée avant pin car pin la référence
+-- Created before pin because pin references it.
 CREATE TABLE trip (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id),
@@ -75,7 +73,7 @@ CREATE TABLE pin (
     country_code text,
     latitude double precision NOT NULL,
     longitude double precision NOT NULL,
-    -- Point géographique calculé automatiquement depuis lat/long (pour les requêtes de distance PostGIS)
+    -- Point computed from latitude and longitude, for PostGIS distance queries.
     geom GEOGRAPHY(Point, 4326) GENERATED ALWAYS AS (
         ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
     ) STORED,
@@ -110,8 +108,8 @@ CREATE TABLE pin_participant (
     PRIMARY KEY (pin_id, user_id)
 );
 
--- Un refresh token = une session (un appareil). Seul le hash SHA-256 est stocké.
--- Chaque refresh révoque l'ancien jeton (revoked_at) et en crée un nouveau.
+-- One refresh token is one session (one device), only the SHA-256 hash is stored.
+-- Each refresh revokes the old token and creates a new one.
 CREATE TABLE refresh_token (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -122,11 +120,9 @@ CREATE TABLE refresh_token (
     revoked_at timestamptz
 );
 
--- Pour retrouver vite les sessions d'un utilisateur
 CREATE INDEX refresh_token_user_id_idx ON refresh_token (user_id);
 
--- Cache des réponses Nominatim (GET /geocode). Clé : requête normalisée (+ viewbox).
--- Expiration gérée par l'API : 90 j si résultats, 1 j si vide ; l'entrée expirée est écrasée.
+-- Nominatim cache: the API handles expiry (90 days, 1 day if empty) and overwrites expired rows.
 CREATE TABLE geocode_cache (
     query_normalized text PRIMARY KEY,
     results jsonb NOT NULL,
