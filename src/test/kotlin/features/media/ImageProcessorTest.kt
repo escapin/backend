@@ -1,4 +1,3 @@
-/** Tests for image validation and processing: formats, size limits, resizing and transparency. */
 package features.media
 
 import kotlinx.coroutines.runBlocking
@@ -10,6 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+
+/** Tests for image validation and processing: formats, size limits, resizing and transparency */
 
 class ImageProcessorTest {
     private val processor = ImageProcessor()

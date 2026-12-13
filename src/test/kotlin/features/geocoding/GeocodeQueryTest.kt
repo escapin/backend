@@ -1,4 +1,3 @@
-/** Tests for geocoding query validation and the cache key. */
 package features.geocoding
 
 import common.ApiException
@@ -7,6 +6,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+
+/** Tests for geocoding query validation and the cache key */
 
 class GeocodeQueryTest {
     private fun errorCode(q: String?): String {

@@ -1,4 +1,3 @@
-/** Tests for Google ID token checks: signature, algorithm, audience, expiry, email and key errors. */
 package features.auth.google
 
 import com.auth0.jwk.Jwk
@@ -17,6 +16,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+
+/** Tests for Google ID token checks: signature, algorithm, audience, expiry, email and key errors */
 
 class GoogleTokenVerifierTest {
     private val clientId = "client-123.apps.googleusercontent.com"

@@ -1,4 +1,3 @@
-/** Tests for SQLSTATE detection (unique violation and connection failure). */
 package database
 
 import io.r2dbc.spi.R2dbcDataIntegrityViolationException
@@ -6,6 +5,8 @@ import io.r2dbc.spi.R2dbcNonTransientResourceException
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+
+/** Tests for SQLSTATE detection (unique violation and connection failure) */
 
 class ErrorsTest {
     @Test

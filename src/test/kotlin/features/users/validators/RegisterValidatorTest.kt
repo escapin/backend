@@ -1,4 +1,3 @@
-/** Tests for registration rules: pseudo, email, password, names and terms. */
 package features.users.validators
 
 import common.FieldError
@@ -10,6 +9,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+/** Tests for registration rules: pseudo, email, password, names and terms */
 
 class RegisterValidatorTest {
     private fun request(

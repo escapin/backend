@@ -1,4 +1,3 @@
-/** Tests for access tokens: content, expiry and rejection of forged tokens. */
 package security
 
 import com.auth0.jwt.JWT
@@ -9,6 +8,8 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+
+/** Tests for access tokens: content, expiry and rejection of forged tokens */
 
 class JwtServiceTest {
     private val secret = "x".repeat(64)

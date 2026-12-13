@@ -1,4 +1,3 @@
-/** Tests for Argon2id password hashing. */
 package security
 
 import kotlinx.coroutines.runBlocking
@@ -6,6 +5,8 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+
+/** Tests for Argon2id password hashing */
 
 class PasswordHasherTest {
     private val hasher = PasswordHasher()

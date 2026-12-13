@@ -1,4 +1,3 @@
-/** Tests for pin creation rules: text, coordinates, date, visibility, participants and photos. */
 package features.pins
 
 import common.FieldError
@@ -11,6 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+/** Tests for pin creation rules: text, coordinates, date, visibility, participants and photos */
 
 class PinValidatorTest {
     private val today = LocalDate.of(2026, 12, 13)

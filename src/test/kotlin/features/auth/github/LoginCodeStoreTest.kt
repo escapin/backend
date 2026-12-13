@@ -1,4 +1,3 @@
-/** Tests for one time login codes: single use, expiry and input limits. */
 package features.auth.github
 
 import java.time.Clock
@@ -10,6 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+
+/** Tests for one time login codes: single use, expiry and input limits */
 
 class LoginCodeStoreTest {
     private class MutableClock(var now: Instant) : Clock() {

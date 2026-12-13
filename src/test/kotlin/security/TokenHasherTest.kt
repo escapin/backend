@@ -1,4 +1,3 @@
-/** Tests for random token generation and hashing. */
 package security
 
 import kotlin.test.Test
@@ -6,6 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+
+/** Tests for random token generation and hashing */
 
 class TokenHasherTest {
     private val hasher = TokenHasher()

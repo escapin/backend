@@ -1,4 +1,3 @@
-/** Tests for the in memory revocation store used as a reference behavior. */
 package security
 
 import kotlinx.coroutines.runBlocking
@@ -6,6 +5,8 @@ import java.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+
+/** Tests for the in memory revocation store used as a reference behavior */
 
 class SessionRevocationStoreTest {
     private val store = InMemorySessionRevocationStore()

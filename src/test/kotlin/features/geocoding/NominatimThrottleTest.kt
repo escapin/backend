@@ -1,4 +1,3 @@
-/** Tests for the global Nominatim queue: one at a time, spacing, full queue and max wait. */
 package features.geocoding
 
 import kotlinx.coroutines.CompletableDeferred
@@ -13,6 +12,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+
+/** Tests for the global Nominatim queue: one at a time, spacing, full queue and max wait */
 
 class NominatimThrottleTest {
     @Test

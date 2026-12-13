@@ -1,10 +1,11 @@
-/** Tests for Nominatim answer parsing: labels, duplicates, distance and bad data. */
 package features.geocoding
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertTrue
+
+/** Tests for Nominatim answer parsing: labels, duplicates, distance and bad data */
 
 class NominatimParsingTest {
     @Suppress("LongParameterList")

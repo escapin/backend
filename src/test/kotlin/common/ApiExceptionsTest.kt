@@ -1,4 +1,3 @@
-/** Tests for API error types and UUID parsing. */
 package common
 
 import io.ktor.http.HttpStatusCode
@@ -6,6 +5,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+
+/** Tests for API error types and UUID parsing */
 
 class ApiExceptionsTest {
     @Test
