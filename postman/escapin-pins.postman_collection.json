@@ -1,0 +1,1185 @@
+{
+  "info": {
+    "name": "Escapin – Pins",
+    "description": "POST /api/v1/pins, GET /api/v1/me/pins et GET /api/v1/me/friends/pins contre un serveur local.\nExécuter dans l'ordre (Collection Runner) avec l'environnement \"Escapin – local\" :\ncomptes testeur + ami (201, ou 409 s'ils existent), amitié, création de pins, puis lectures.\n\nLe dossier \"Photos (S3 requis)\" est à lancer à part : choisir un fichier dans P1 avant.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Inscription du compte de test",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "users"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pseudo\": \"geocode_tester\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"cguAccepted\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Une seule fois : 409 ensuite (compte déjà existant), accepté."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 créé, ou 409 déjà existant\", () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Login (stocke accessToken)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "sessions"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"deviceName\": \"postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "L'access token vit 15 minutes : relancer cette requête ensuite."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 : session créée\", () => pm.response.to.have.status(201));",
+              "const accessToken = pm.response.json().accessToken;",
+              "pm.test(\"accessToken présent\", () => pm.expect(accessToken).to.be.a(\"string\").that.is.not.empty);",
+              "pm.environment.set(\"accessToken\", accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. GET /me (stocke testerId)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"testerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Inscription de l'ami",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "users"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pseudo\": \"pin_friend\",\n  \"email\": \"{{friendEmail}}\",\n  \"password\": \"{{friendPassword}}\",\n  \"cguAccepted\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 créé, ou 409 déjà existant\", () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Login de l'ami (stocke friendAccessToken)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "sessions"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{friendEmail}}\",\n  \"password\": \"{{friendPassword}}\",\n  \"deviceName\": \"postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 : session créée\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"friendAccessToken\", pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. GET /me de l'ami (stocke friendId)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{friendAccessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"friendId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Demande d'ami testeur -> ami",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/friend-requests/{{friendId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "friend-requests",
+            "{{friendId}}"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// 201 envoyée, 200 acceptée d'office, 409 déjà amis / déjà envoyée (relance de la collection)",
+              "pm.test(\"201, 200 ou 409\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201, 409]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. L'ami accepte",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me/friend-requests/{{testerId}}/accept",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me",
+            "friend-requests",
+            "{{testerId}}",
+            "accept"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{friendAccessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// 404 si déjà amis (relance de la collection)",
+              "pm.test(\"204 ou 404\", () => pm.expect(pm.response.code).to.be.oneOf([204, 404]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Créer un pin (formulaire complet)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/pins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pins"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Rue Trieu Kaisin\",\n  \"place\": \"Rue Trieu Kaisin 21, Charleroi, Belgique\",\n  \"countryCode\": \"BE\",\n  \"latitude\": 50.4108,\n  \"longitude\": 4.4446,\n  \"pinDate\": \"2026-12-13\",\n  \"description\": \"Raconte ce moment à tes amis...\",\n  \"participantIds\": [\n    {{friendId}}\n  ],\n  \"mediaIds\": [],\n  \"visibility\": \"friends\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "Champs de la page \"Nouveau pin\". place / countryCode / latitude / longitude viennent du résultat GET /geocode choisi. Seuls title, latitude et longitude sont obligatoires."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const checkPinShape = (pin) => {",
+              "    pm.expect(pin.id).to.be.a(\"number\");",
+              "    pm.expect(pin.owner).to.have.keys(\"id\", \"pseudo\", \"name\", \"avatarMediaId\");",
+              "    pm.expect(pin.latitude).to.be.a(\"number\");",
+              "    pm.expect(pin.longitude).to.be.a(\"number\");",
+              "    pm.expect(pin.pinDate).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+              "    pm.expect([\"friends\", \"private\", \"public\"]).to.include(pin.visibility);",
+              "    pm.expect(pin.participants).to.be.an(\"array\");",
+              "    pm.expect(pin.photos).to.be.an(\"array\");",
+              "};",
+              "",
+              "pm.test(\"201 : pin créé\", () => pm.response.to.have.status(201));",
+              "const pin = pm.response.json();",
+              "pm.test(\"forme du pin\", () => checkPinShape(pin));",
+              "pm.test(\"champs repris du formulaire\", () => {",
+              "    pm.expect(pin.title).to.eql(\"Rue Trieu Kaisin\");",
+              "    pm.expect(pin.countryCode).to.eql(\"be\");",
+              "    pm.expect(pin.pinDate).to.eql(\"2026-12-13\");",
+              "    pm.expect(pin.visibility).to.eql(\"friends\");",
+              "    pm.expect(pin.participants.map(p => p.id)).to.eql([Number(pm.collectionVariables.get(\"friendId\"))]);",
+              "});",
+              "pm.collectionVariables.set(\"pinId\", pin.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Créer un pin (minimal)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/pins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pins"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Charleroi\",\n  \"latitude\": 50.4108,\n  \"longitude\": 4.4446\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 : pin créé\", () => pm.response.to.have.status(201));",
+              "const pin = pm.response.json();",
+              "pm.test(\"valeurs par défaut : visibility friends, date du jour, pas de participants ni photos\", () => {",
+              "    pm.expect(pin.visibility).to.eql(\"friends\");",
+              "    pm.expect(pin.pinDate).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+              "    pm.expect(pin.participants).to.eql([]);",
+              "    pm.expect(pin.photos).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Créer un pin invalide (422)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/pins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pins"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \" \",\n  \"latitude\": 120,\n  \"longitude\": 4.44,\n  \"pinDate\": \"13/12/2026\",\n  \"visibility\": \"everyone\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"422 validation_failed\", () => {",
+              "    pm.response.to.have.status(422);",
+              "    pm.expect(pm.response.json().code).to.eql(\"validation_failed\");",
+              "});",
+              "pm.test(\"erreurs par champ\", () => {",
+              "    const fields = pm.response.json().errors.map(e => e.field);",
+              "    pm.expect(fields).to.include.members([\"title\", \"latitude\", \"pinDate\", \"visibility\"]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Participant qui n'est pas un ami (422)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/pins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pins"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Test\",\n  \"latitude\": 50.41,\n  \"longitude\": 4.44,\n  \"participantIds\": [\n    999999999\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"422 not_friend\", () => {",
+              "    pm.response.to.have.status(422);",
+              "    pm.expect(pm.response.json().errors[0]).to.include({ field: \"participantIds\", code: \"not_friend\" });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Champ manquant (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/pins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pins"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Sans coordonnées\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400 malformed_request\", () => {",
+              "    pm.response.to.have.status(400);",
+              "    pm.expect(pm.response.json().code).to.eql(\"malformed_request\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. L'ami crée un pin visible par ses amis",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/pins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pins"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{friendAccessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Bibliopolis\",\n  \"latitude\": 50.4115,\n  \"longitude\": 4.4452,\n  \"visibility\": \"friends\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"friendPinId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. L'ami crée un pin privé",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/pins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pins"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{friendAccessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Secret\",\n  \"latitude\": 50.4,\n  \"longitude\": 4.4,\n  \"visibility\": \"private\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"friendPrivatePinId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. Mes pins",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me/pins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me",
+            "pins"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const checkPinShape = (pin) => {",
+              "    pm.expect(pin.id).to.be.a(\"number\");",
+              "    pm.expect(pin.owner).to.have.keys(\"id\", \"pseudo\", \"name\", \"avatarMediaId\");",
+              "    pm.expect(pin.latitude).to.be.a(\"number\");",
+              "    pm.expect(pin.longitude).to.be.a(\"number\");",
+              "    pm.expect(pin.pinDate).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+              "    pm.expect([\"friends\", \"private\", \"public\"]).to.include(pin.visibility);",
+              "    pm.expect(pin.participants).to.be.an(\"array\");",
+              "    pm.expect(pin.photos).to.be.an(\"array\");",
+              "};",
+              "",
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "const pins = pm.response.json();",
+              "pm.test(\"tableau de pins bien formés\", () => {",
+              "    pm.expect(pins).to.be.an(\"array\").that.is.not.empty;",
+              "    pins.forEach(checkPinShape);",
+              "});",
+              "pm.test(\"contient le pin créé, uniquement les miens\", () => {",
+              "    pm.expect(pins.map(p => p.id)).to.include(Number(pm.collectionVariables.get(\"pinId\")));",
+              "    pins.forEach(p => pm.expect(p.owner.id).to.eql(Number(pm.collectionVariables.get(\"testerId\"))));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17. Pins de mes amis",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me/friends/pins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me",
+            "friends",
+            "pins"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const checkPinShape = (pin) => {",
+              "    pm.expect(pin.id).to.be.a(\"number\");",
+              "    pm.expect(pin.owner).to.have.keys(\"id\", \"pseudo\", \"name\", \"avatarMediaId\");",
+              "    pm.expect(pin.latitude).to.be.a(\"number\");",
+              "    pm.expect(pin.longitude).to.be.a(\"number\");",
+              "    pm.expect(pin.pinDate).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+              "    pm.expect([\"friends\", \"private\", \"public\"]).to.include(pin.visibility);",
+              "    pm.expect(pin.participants).to.be.an(\"array\");",
+              "    pm.expect(pin.photos).to.be.an(\"array\");",
+              "};",
+              "",
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "const pins = pm.response.json();",
+              "const ids = pins.map(p => p.id);",
+              "pm.test(\"tableau de pins bien formés\", () => pins.forEach(checkPinShape));",
+              "pm.test(\"contient le pin 'friends' de l'ami\", () => pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"friendPinId\"))));",
+              "pm.test(\"ne contient pas son pin privé\", () => pm.expect(ids).to.not.include(Number(pm.collectionVariables.get(\"friendPrivatePinId\"))));",
+              "pm.test(\"aucun de mes pins\", () => pins.forEach(p => pm.expect(p.owner.id).to.not.eql(Number(pm.collectionVariables.get(\"testerId\")))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18. Sans token (401)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me/pins",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me",
+            "pins"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Photos (S3 requis)",
+      "item": [
+        {
+          "name": "P1. Upload d'une photo (stocke mediaId)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/media",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "media"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "kind",
+                  "value": "pin_photo",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "Choisir un JPEG ou PNG dans le champ 'file' (Body > form-data). Nécessite un vrai bucket S3."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"mediaId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P2. Créer un pin avec la photo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pins"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Avec photo\",\n  \"latitude\": 50.41,\n  \"longitude\": 4.44,\n  \"mediaIds\": [\n    \"{{mediaId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201\", () => pm.response.to.have.status(201));",
+                  "const pin = pm.response.json();",
+                  "pm.test(\"photo jointe avec URL présignée\", () => {",
+                  "    pm.expect(pin.photos.map(p => p.id)).to.eql([pm.collectionVariables.get(\"mediaId\")]);",
+                  "    pm.expect(pin.photos[0].url).to.be.a(\"string\").that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "P3. Réutiliser la même photo (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pins",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pins"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Doublon\",\n  \"latitude\": 50.41,\n  \"longitude\": 4.44,\n  \"mediaIds\": [\n    \"{{mediaId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"422 : photo déjà liée à un pin\", () => {",
+                  "    pm.response.to.have.status(422);",
+                  "    pm.expect(pm.response.json().errors[0]).to.include({ field: \"mediaIds\", code: \"invalid\" });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "friendEmail",
+      "value": "pin.friend@escapin.test",
+      "type": "string"
+    },
+    {
+      "key": "friendPassword",
+      "value": "Bibliopolis-Charleroi-2026!",
+      "type": "string"
+    },
+    {
+      "key": "testerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "friendId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "friendAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pinId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "friendPinId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "friendPrivatePinId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mediaId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

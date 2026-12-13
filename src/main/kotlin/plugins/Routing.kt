@@ -23,6 +23,9 @@ import features.media.ImageProcessor
 import features.media.MediaRepository
 import features.media.MediaService
 import features.media.mediaRoutes
+import features.pins.PinRepository
+import features.pins.PinService
+import features.pins.pinRoutes
 import features.profil.ProfileRepository
 import features.profil.ProfileService
 import features.profil.profileRoutes
@@ -82,13 +85,21 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
         passwordHasher = passwordHasher,
         compromisedPasswordChecker = CompromisedPasswordChecker(),
     )
-    val friendListService = FriendListService(FriendListRepository(database))
+    val friendListRepository = FriendListRepository(database)
+    val friendListService = FriendListService(friendListRepository)
 
     val mediaService = MediaService(
         repository = MediaRepository(database),
         storage = configureMediaStorage(),
         processor = ImageProcessor(),
     )
+
+    val pinService = PinService(
+        repository = PinRepository(database),
+        friendListRepository = friendListRepository,
+        mediaService = mediaService,
+    )
+
     val profileService = ProfileService(
         repository =  ProfileRepository(database),
         mediaRepository = MediaRepository(database),
@@ -138,6 +149,7 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
             mediaRoutes(mediaService)
             profileRoutes(profileService)
             geocodeRoutes(geocodeService)
+            pinRoutes(pinService)
         }
     }
 }
