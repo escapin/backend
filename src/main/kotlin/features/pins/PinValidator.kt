@@ -7,6 +7,8 @@ import database.tables.Visibility
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
+/** Validates and cleans the pin creation request */
+
 object PinValidator {
     const val TITLE_MAX_LENGTH = 100
     const val PLACE_MAX_LENGTH = 300
@@ -90,11 +92,13 @@ object PinValidator {
         val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return today
         val date = try {
             LocalDate.parse(value)
+
         } catch (_: DateTimeParseException) {
             errors += FieldError("pinDate", "invalid_format", "Date must use the format YYYY-MM-DD.")
             return null
         }
-        // +1 jour : le téléphone peut être en avance sur le fuseau du serveur
+
+        // One day of margin because the phone may use a later time zone
         if (date.isAfter(today.plusDays(1))) {
             errors += FieldError("pinDate", "in_future", "Date cannot be in the future.")
             return null

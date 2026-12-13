@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.toList
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.innerJoin
 import org.jetbrains.exposed.v1.core.lowerCase
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import org.jetbrains.exposed.v1.r2dbc.insert
@@ -15,6 +14,8 @@ import org.jetbrains.exposed.v1.r2dbc.selectAll
 import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+
+/** Database access for users and linked login providers */
 
 class UserRepository(private val database: R2dbcDatabase) {
     suspend fun existsByPseudo(pseudo: String): Boolean = suspendTransaction(database) {
@@ -71,14 +72,12 @@ class UserRepository(private val database: R2dbcDatabase) {
                 ?.value
         }
 
-    /** Compte lié à cette identité externe (ex. `sub` Google), `null` si aucun. */
     suspend fun findUserByProvider(provider: ProviderType, providerUid: String): UserResponse? =
         suspendTransaction(database) {
             (AuthProviders innerJoin Users)
                 .selectAll()
                 .where { (AuthProviders.provider eq provider) and (AuthProviders.providerUid eq providerUid) }
                 .singleOrNull()
-                // Ligne jointe → profil public.
                 ?.let { row ->
                     UserResponse(
                         id = row[Users.id].value,
@@ -130,4 +129,4 @@ class UserRepository(private val database: R2dbcDatabase) {
                 )
             }
     }
-}
+}

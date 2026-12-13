@@ -5,6 +5,8 @@ import common.ValidationException
 import features.friendList.FriendListRepository
 import features.media.MediaService
 
+/** Rules for creating and listing pins */
+
 class PinService(
     private val repository: PinRepository,
     private val friendListRepository: FriendListRepository,
@@ -15,7 +17,6 @@ class PinService(
         val pin = PinValidator.validate(request)
         val errors = mutableListOf<FieldError>()
 
-        // "Avec qui" : uniquement des amis
         if (pin.participantIds.isNotEmpty()) {
             val friendIds = friendListRepository.getAllFriends(userId).map { it.id }.toSet()
             if (!friendIds.containsAll(pin.participantIds)) {

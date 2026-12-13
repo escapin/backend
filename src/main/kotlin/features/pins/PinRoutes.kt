@@ -10,6 +10,8 @@ import io.ktor.server.routing.*
 import plugins.AUTH_JWT
 import plugins.RateLimits
 
+/** Routes to create pins and list own and friends pins */
+
 fun Route.pinRoutes(pinService: PinService) {
     authenticate(AUTH_JWT) {
         rateLimit(RateLimits.PIN_CREATE) {

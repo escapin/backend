@@ -7,6 +7,8 @@ import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import kotlinx.serialization.json.Json
 
+/** Creates the shared HTTP client and closes it on shutdown */
+
 fun Application.configureHttpClient(): HttpClient {
     val client = HttpClient(CIO) {
         install(ContentNegotiation) {

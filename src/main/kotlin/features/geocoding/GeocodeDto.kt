@@ -2,10 +2,8 @@ package features.geocoding
 
 import kotlinx.serialization.Serializable
 
-/**
- * [name] : nom court du lieu ("Charleroi", "Rue Trieu Kaisin 21"), à afficher en titre.
- * [label] : nom + contexte ("Rue Trieu Kaisin 21, Charleroi, Belgique"), distinct entre les candidats d'une même réponse.
- */
+/** Models returned by the geocoding route */
+
 @Serializable
 data class GeocodeResult(
     val label: String,

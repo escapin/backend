@@ -9,23 +9,26 @@ import org.slf4j.LoggerFactory
 import plugins.AUTH_JWT
 import plugins.RateLimits
 
+/** Route for address search */
+
 private val log = LoggerFactory.getLogger("features.geocoding.GeocodeRoutes")
 
 private const val BUSY_RETRY_AFTER_SECONDS = 5
 
 fun Route.geocodeRoutes(geocodeService: GeocodeService) {
-    // Authentifié : sinon le serveur devient un proxy Nominatim ouvert à tous.
+    // Authenticated, otherwise the server becomes an open Nominatim proxy
     authenticate(AUTH_JWT) {
         rateLimit(RateLimits.GEOCODE) {
             get("/geocode") {
-                // Seul `q` est lu : tout autre paramètre (ex. un ancien `viewbox`) est ignoré.
                 val query = GeocodeQuery.parse(call.request.queryParameters["q"])
 
                 val results = try {
                     geocodeService.search(query)
+
                 } catch (e: GeocoderUnavailableException) {
                     log.warn("Geocoder unavailable: {}", e.message)
                     return@get call.respond(HttpStatusCode.ServiceUnavailable, GeocodeErrorResponse("GEOCODER_UNAVAILABLE"))
+
                 } catch (e: GeocoderBusyException) {
                     log.warn("Geocoder busy: {}", e.message)
                     call.response.header(HttpHeaders.RetryAfter, BUSY_RETRY_AFTER_SECONDS)
@@ -35,6 +38,7 @@ fun Route.geocodeRoutes(geocodeService: GeocodeService) {
                 call.response.header(HttpHeaders.CacheControl, "no-store")
                 if (results.isEmpty()) {
                     call.respond(HttpStatusCode.NotFound, GeocodeErrorResponse("ADDRESS_NOT_FOUND"))
+
                 } else {
                     call.respond(results)
                 }

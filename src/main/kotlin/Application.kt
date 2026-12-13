@@ -5,6 +5,8 @@ import io.ktor.server.plugins.forwardedheaders.*
 import plugins.*
 import security.JwtService
 
+/** Application entry point: installs all plugins in order */
+
 fun main(args: Array<String>) {
     EngineMain.main(args)
 }

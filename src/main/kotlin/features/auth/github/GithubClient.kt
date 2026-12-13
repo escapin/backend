@@ -7,6 +7,8 @@ import io.ktor.http.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** Calls the GitHub API to read the user and the primary email */
+
 @Serializable
 data class GithubUser(
     val id: Long,

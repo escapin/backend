@@ -1,7 +1,10 @@
 package features.media
 
 import database.tables.MediaKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -11,15 +14,8 @@ import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
-/**
- * # Media service
- *
- * **Main operations**:
- * - [upload]: stores a media item.
- * - [get]: fetches a media item (with access control).
- * - [delete]: deletes a media item (owned by [common.userId]).
- * - [resolve] / [resolveAll]: maps IDs to [MediaDto] with fresh presigned URLs (no access check).
- */
+/** Stores, reads and deletes media, with access control and signed URLs */
+
 class MediaService(
     private val repository: MediaRepository,
     private val storage: MediaStorage,
@@ -78,12 +74,6 @@ class MediaService(
         deleteMedia(record)
     }
 
-
-    suspend fun resolve(mediaId: UUID): MediaDto? {
-        val media = repository.find(mediaId) ?: return null
-        return toDto(media)
-    }
-
     suspend fun resolveAll(mediaIds: Collection<UUID>): Map<UUID, MediaDto> {
         val medias = repository.findAll(mediaIds.toSet())
         val result = mutableMapOf<UUID, MediaDto>()
@@ -100,7 +90,8 @@ class MediaService(
     suspend fun deleteOrphans(minAge: Duration, batchSize: Int = 100): Int {
         val cutoff = OffsetDateTime.now(ZoneOffset.UTC).minusSeconds(minAge.inWholeSeconds)
         var total = 0
-        for (i in 1..50) { // Avoid cleaning everything in one goes and split it into several sessions
+        // Limited number of batches so one cleanup run stays short
+        for (i in 1..50) {
             val batch = repository.findOrphans(cutoff, batchSize)
             if (batch.isEmpty()) break
             batch.forEach { deleteMedia(it) }
@@ -131,6 +122,10 @@ class MediaService(
                 storage.delete(key)
 
             } catch (e: Exception) {
+                if (e is CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                }
+
                 log.warn("Could not delete object '{}' from storage", key, e)
             }
         }

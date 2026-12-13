@@ -11,7 +11,7 @@ import features.auth.token.TokenIssuer
 import features.auth.authRoutes
 import features.auth.github.GithubService
 import features.friendList.FriendListRepository
-import features.friendList.FriendListRoutes
+import features.friendList.friendListRoutes
 import features.friendList.FriendListService
 import features.geocoding.GeocodeCacheRepository
 import features.geocoding.GeocodeService
@@ -40,8 +40,6 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import jobs.startRefreshTokenCleanup
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.toList
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import org.jetbrains.exposed.v1.r2dbc.selectAll
@@ -51,6 +49,8 @@ import security.JwtService
 import security.PasswordHasher
 import security.SessionRevocationStore
 import security.TokenHasher
+
+/** Builds all services and declares the routes */
 
 fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient, jwtService: JwtService, revocationStore: SessionRevocationStore) {
     val userRepository = UserRepository(database)
@@ -106,15 +106,14 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
         mediaService = mediaService
     )
     
-    // Une seule instance de GeocodeService : son throttle Nominatim est global à tout le serveur.
     val nominatimConfig = NominatimConfig.from(environment.config)
+    // One instance only: the Nominatim throttle is global to the server
     val geocodeService = GeocodeService(
         nominatim = NominatimClient(httpClient, nominatimConfig),
         cache = GeocodeCacheRepository(database),
         throttle = NominatimThrottle(maxQueue = nominatimConfig.maxQueue, maxWait = nominatimConfig.maxWait),
     )
 
-    // Start background jobs
     startMediaCleanup(mediaService)
     startRefreshTokenCleanup(refreshTokenRepository)
 
@@ -145,7 +144,7 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
         route("/api/v1") {
             authRoutes(googleService, githubService, tokenIssuer, appRedirectUri, sessionService)
             userRoutes(userService)
-            FriendListRoutes(friendListService)
+            friendListRoutes(friendListService)
             mediaRoutes(mediaService)
             profileRoutes(profileService)
             geocodeRoutes(geocodeService)

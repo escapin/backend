@@ -11,6 +11,8 @@ import io.ktor.server.plugins.ratelimit.*
 import io.ktor.server.routing.*
 import plugins.RateLimits
 
+/** Groups all authentication routes */
+
 fun Route.authRoutes(
     googleService: GoogleService,
     githubService: GithubService,

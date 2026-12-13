@@ -7,11 +7,8 @@ import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.util.UUID
 
-/**
- * Corps de POST /pins (page "Nouveau pin").
- * [place] / [countryCode] / [latitude] / [longitude] : repris du résultat GET /geocode choisi (ou du marqueur déplacé).
- * [mediaIds] : médias `pin_photo` déjà uploadés via POST /media, dans l'ordre d'affichage.
- */
+/** Request and response models for pins */
+
 @Serializable
 data class CreatePinRequest(
     val title: String,

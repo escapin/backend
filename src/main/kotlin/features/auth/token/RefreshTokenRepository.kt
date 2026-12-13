@@ -18,6 +18,8 @@ import org.jetbrains.exposed.v1.r2dbc.update
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
+/** Database access for refresh tokens */
+
 class RefreshTokenRepository(private val database : R2dbcDatabase) {
     suspend fun insert(
         userId: Long,
@@ -35,24 +37,25 @@ class RefreshTokenRepository(private val database : R2dbcDatabase) {
         inserted[RefreshTokens.id].value
     }
 
-    suspend fun findByHash(tokenHash: String): RefreshTokenRecord? =
-        suspendTransaction(database) {
-
+    suspend fun findByHash(tokenHash: String): RefreshTokenRecord? {
+        return suspendTransaction(database) {
             RefreshTokens
-                .selectAll()           // construction de la requête
+                .selectAll()
                 .where { RefreshTokens.tokenHash eq tokenHash }
-                .singleOrNull()        // renvoit la ligne ou null
-                ?.toRecord()           // convertit que si la ligne existe
+                .singleOrNull()
+                ?.toRecord()
         }
+    }
 
-    // toRecord() ==> fonction d'extension
-    private fun ResultRow.toRecord() = RefreshTokenRecord(
-        id = this[RefreshTokens.id].value,
-        userId = this[RefreshTokens.userId].value,
-        deviceName = this[RefreshTokens.deviceName],
-        expiresAt = this[RefreshTokens.expiresAt],
-        revokedAt = this[RefreshTokens.revokedAt],
-    )
+    private fun ResultRow.toRecord(): RefreshTokenRecord {
+        return RefreshTokenRecord(
+            id = this[RefreshTokens.id].value,
+            userId = this[RefreshTokens.userId].value,
+            deviceName = this[RefreshTokens.deviceName],
+            expiresAt = this[RefreshTokens.expiresAt],
+            revokedAt = this[RefreshTokens.revokedAt],
+        )
+    }
 
     suspend fun revoke(id : Long ): Boolean = suspendTransaction(database) {
         RefreshTokens.update({ (RefreshTokens.id eq id) and (RefreshTokens.revokedAt.isNull())}) {

@@ -4,13 +4,13 @@ import io.lettuce.core.RedisClient
 import io.lettuce.core.SetArgs
 import io.lettuce.core.api.coroutines
 import io.lettuce.core.ExperimentalLettuceCoroutinesApi
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
+
+/** Tracks revoked sessions in Redis, with an in memory version for tests */
 
 interface SessionRevocationStore {
     suspend fun revoke(sessionId: Long, ttl: Duration)
@@ -37,6 +37,7 @@ class RedisSessionRevocationStore(redisUrl: String) : SessionRevocationStore, Au
             throw e
 
         } catch (e: Exception) {
+            // If Redis is down, requests are allowed instead of blocking everyone
             log.warn("Redis unavailable, revocation check ignored", e)
             return false
         }
@@ -65,7 +66,6 @@ class RedisSessionRevocationStore(redisUrl: String) : SessionRevocationStore, Au
 }
 
 
-/** Implementation for unit tests */
 class InMemorySessionRevocationStore : SessionRevocationStore {
     private val revoked = ConcurrentHashMap<Long, Instant>()
 

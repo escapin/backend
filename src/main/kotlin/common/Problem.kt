@@ -6,6 +6,8 @@ import io.ktor.server.response.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** Error response format (problem details) and API exception types */
+
 @Serializable
 data class ProblemDetail(
     val type: String = "about:blank",

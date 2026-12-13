@@ -13,6 +13,8 @@ import security.JwtService
 import security.SessionRevocationStore
 import security.UserPrincipal
 
+/** Authentication setup: JWT access tokens and GitHub OAuth */
+
 const val AUTH_JWT = "auth-jwt"
 const val AUTH_GITHUB = "github"
 
@@ -35,7 +37,7 @@ fun Application.configureSecurity(httpClient: HttpClient, jwtService: JwtService
                 UserPrincipal(userId, sessionId)
             }
 
-            // Absent, expiré ou falsifié : même réponse. Le client tente un refresh, sinon reconnexion.
+            // Same answer for missing, expired or forged tokens: the client tries a refresh
             challenge { _, _ ->
                 call.response.header(HttpHeaders.WWWAuthenticate, "Bearer realm=\"$realm\", error=\"invalid_token\"")
                 call.respondProblem(

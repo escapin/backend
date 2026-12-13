@@ -10,6 +10,8 @@ import aws.smithy.kotlin.runtime.content.ByteStream
 import aws.smithy.kotlin.runtime.net.url.Url
 import kotlin.time.Duration
 
+/** Storage for media files (S3 compatible), with an in memory version for tests */
+
 interface MediaStorage {
     suspend fun put(key: String, bytes: ByteArray, contentType: String)
     suspend fun delete(key: String)
@@ -74,7 +76,6 @@ class TigrisMediaStorage private constructor(
     }
 }
 
-/** Implementation for unit tests */
 class InMemoryMediaStorage : MediaStorage {
     val objects = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
 

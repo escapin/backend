@@ -5,6 +5,8 @@ import features.media.StorageConfig
 import features.media.TigrisMediaStorage
 import io.ktor.server.application.*
 
+/** Creates the media storage client and closes it on shutdown */
+
 fun Application.configureMediaStorage(): MediaStorage {
     val config = environment.config
 

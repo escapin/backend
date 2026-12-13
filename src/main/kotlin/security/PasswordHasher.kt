@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Normalizer
 
+/** Hashes and checks passwords with Argon2id */
+
 class PasswordHasher {
     private val argon2 = Argon2Factory.create(
         Argon2Factory.Argon2Types.ARGON2id,
@@ -34,7 +36,7 @@ class PasswordHasher {
 
     private companion object {
         const val ITERATIONS = 2
-        const val MEMORY_KIB = 19_456 // 19 MiB
+        const val MEMORY_KIB = 19_456
         const val PARALLELISM = 1
     }
 }

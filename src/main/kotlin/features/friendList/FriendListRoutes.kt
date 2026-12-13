@@ -15,7 +15,9 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.post
 import plugins.AUTH_JWT
 
-fun Route.FriendListRoutes(friendListService: FriendListService) {
+/** Routes for friends, friend requests and user search */
+
+fun Route.friendListRoutes(friendListService: FriendListService) {
     authenticate(AUTH_JWT) {
         rateLimit(RateLimits.FRIEND_REQUEST_SEND) {
             post("/friend-requests/{friendId}") {
@@ -35,15 +37,18 @@ fun Route.FriendListRoutes(friendListService: FriendListService) {
                 call.respond(status, mapOf("outcome" to outcome.name))
             }
         }
+
         rateLimit(RateLimits.FRIEND_ACTIONS) {
             get("/me/friends") {
                 call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respond(friendListService.getFriends(call.userId()))
             }
+
             get("/me/friend-requests"){
                 call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respond(friendListService.getFriendRequests(call.userId()))
             }
+
             post("/me/friend-requests/{friendId}/accept") {
                 val friendId = call.parameters["friendId"]?.toLongOrNull()
                     ?: throw ValidationException(
@@ -53,6 +58,7 @@ fun Route.FriendListRoutes(friendListService: FriendListService) {
                             )
                         )
                     )
+
                 call.response.header(HttpHeaders.CacheControl, "no-store")
                 friendListService.acceptFriendRequest(call.userId(), friendId)
                 call.respond(HttpStatusCode.NoContent)
@@ -60,32 +66,35 @@ fun Route.FriendListRoutes(friendListService: FriendListService) {
 
             post("/me/friend-requests/{friendId}") {
                 val friendId = call.parameters["friendId"]?.toLongOrNull()
-                ?: throw ValidationException(
-                    listOf(
-                        FieldError(
-                            "friendId", "invalid", "friendId must be a number."
+                    ?: throw ValidationException(
+                        listOf(
+                            FieldError(
+                                "friendId", "invalid", "friendId must be a number."
+                            )
                         )
                     )
-                )
+
                 call.response.header(HttpHeaders.CacheControl, "no-store")
-              friendListService.refuseFriendRequest(call.userId(), friendId)
+                friendListService.refuseFriendRequest(call.userId(), friendId)
                 call.respond(HttpStatusCode.NoContent)
             }
 
             post("/me/friends/{friendId}") {
                 val friendId = call.parameters["friendId"]?.toLongOrNull()
-                ?: throw ValidationException(
-                    listOf(
-                        FieldError(
-                            "friendId", "invalid", "friendId must be a number."
+                    ?: throw ValidationException(
+                        listOf(
+                            FieldError(
+                                "friendId", "invalid", "friendId must be a number."
+                            )
                         )
                     )
-                )
+
                 call.response.header(HttpHeaders.CacheControl, "no-store")
                 friendListService.removeFriend(call.userId(), friendId)
                 call.respond(HttpStatusCode.NoContent)
             }
         }
+
         rateLimit(RateLimits.FRIEND_SEARCH) {
             get("/users/search") {
                 call.response.header(HttpHeaders.CacheControl, "no-store")

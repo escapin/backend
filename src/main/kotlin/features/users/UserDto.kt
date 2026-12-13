@@ -2,6 +2,8 @@ package features.users
 
 import kotlinx.serialization.Serializable
 
+/** Request and response models for users (toString hides secrets) */
+
 @Serializable
 data class RegisterRequest(
     val pseudo: String,
@@ -44,4 +46,4 @@ data class MeResponse(
     val name: String? = null,
     val surname: String? = null,
     val avatarMediaId: String? = null,
-)
+)

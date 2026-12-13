@@ -5,6 +5,8 @@ import common.ValidationException
 import features.users.NewUser
 import features.users.RegisterRequest
 
+/** Validates registration data and pseudos */
+
 object RegisterValidator {
     const val PASSWORD_MIN_LENGTH = 8
     const val PASSWORD_MAX_LENGTH = 128
@@ -34,9 +36,11 @@ object RegisterValidator {
         if (request.password.isBlank()) {
             errors += FieldError("password", "required", "Password is required.")
         }
+
         if (passwordLength < PASSWORD_MIN_LENGTH) {
             errors += FieldError("password", "too_short", "Password must be at least $PASSWORD_MIN_LENGTH characters. A passphrase works well.")
         }
+
         if (passwordLength > PASSWORD_MAX_LENGTH) {
             errors += FieldError("password", "too_long", "Password must be at most $PASSWORD_MAX_LENGTH characters.")
         }
@@ -58,6 +62,7 @@ object RegisterValidator {
             errors += FieldError(field, "invalid_format", "Must be at most $NAME_MAX_LENGTH characters, without control characters.")
             return null
         }
+
         return cleaned
     }
 

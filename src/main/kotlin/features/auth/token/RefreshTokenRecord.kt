@@ -7,4 +7,5 @@ data class RefreshTokenRecord(
     val userId: Long,
     val deviceName: String?,
     val expiresAt: OffsetDateTime,
-    val revokedAt: OffsetDateTime?,)
+    val revokedAt: OffsetDateTime?
+)

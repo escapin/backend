@@ -7,6 +7,8 @@ import features.media.MediaRepository
 import features.media.MediaService
 import java.util.UUID
 
+/** Reads and updates profiles, with media ownership checks */
+
 class ProfileService(
     private val repository: ProfileRepository,
     private val mediaRepository: MediaRepository,
@@ -25,6 +27,7 @@ class ProfileService(
             bannerMediaId = p.bannerMediaId?.let { medias[UUID.fromString(it)]?.url },
         )
     }
+
     suspend fun getProfile(id: Long): ProfileResponse {
         val p = repository.findById(id) ?: throw ProfileNotFoundException("profile not found", "This profile does not exist")
 
@@ -41,13 +44,7 @@ class ProfileService(
             bannerMediaId = p.bannerMediaId?.let { medias[UUID.fromString(it)]?.url },
         )
     }
-    /**
-     * Ensures a media can be used as the user's avatar or banner.
-     *
-     * The media must exist, belong to [userId] and be of the expected [kind].
-     *
-     * @throws MediaNotFoundException if any check fails.
-     */
+
     private suspend fun checkMedia(userID:Long, mediaId: UUID, kind: MediaKind) {
         val media = mediaRepository.find(mediaId) ?: throw MediaNotFoundException()
         if (media.ownerUserId != userID || media.kind != kind) throw MediaNotFoundException()

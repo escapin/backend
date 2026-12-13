@@ -19,6 +19,8 @@ import plugins.AUTH_JWT
 import plugins.RateLimits
 import java.io.ByteArrayOutputStream
 
+/** Routes to upload, read and delete media */
+
 private const val MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
 fun Route.mediaRoutes(mediaService: MediaService) {
@@ -56,11 +58,10 @@ fun Route.mediaRoutes(mediaService: MediaService) {
 }
 
 
-
 private class UploadPayload(val kind: MediaKind, val bytes: ByteArray)
 
 private suspend fun ApplicationCall.receiveUpload(maxBytes: Int): UploadPayload {
-    if (!request.contentType().match(ContentType.MultiPart.FormData)) { // Content-Type: multipart/form-data
+    if (!request.contentType().match(ContentType.MultiPart.FormData)) {
         throw ApiException(
             HttpStatusCode.UnsupportedMediaType,
             "unsupported_media_type",

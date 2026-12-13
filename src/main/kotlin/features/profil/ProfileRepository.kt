@@ -2,7 +2,6 @@ package features.profil
 
 import database.tables.Medias
 import database.tables.Users
-import io.ktor.websocket.ProtocolViolationException
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.singleOrNull
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
@@ -14,8 +13,9 @@ import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 import org.jetbrains.exposed.v1.r2dbc.update
 import java.util.UUID
 
-class ProfileRepository (private val database : R2dbcDatabase) {
+/** Database access for profiles */
 
+class ProfileRepository (private val database : R2dbcDatabase) {
     suspend fun findByPseudo(pseudo: String): PublicProfileResponse? = suspendTransaction(database) {
         Users
             .selectAll()
@@ -31,7 +31,8 @@ class ProfileRepository (private val database : R2dbcDatabase) {
             }
             .singleOrNull()
     }
-    suspend fun findById(id : Long): ProfileResponse? = suspendTransaction(database){
+
+    suspend fun findById(id : Long): ProfileResponse? = suspendTransaction(database) {
         Users
             .selectAll()
             .where { Users.id eq  id }
@@ -63,11 +64,11 @@ class ProfileRepository (private val database : R2dbcDatabase) {
         Users.update({ Users.id eq id }) { row ->
             username?.let { row[Users.username] = it }
             email?.let { row[Users.email] = it }
-            name?.let { row[Users.name] = it }      //.let update the row if the value is not null
+            name?.let { row[Users.name] = it }
             surname?.let { row[Users.surname] = it }
             homeCity?.let { row[Users.homeCity] = it }
             avatarMediaId?.let { row[Users.avatarMediaId] = EntityID(it, Medias) }
             bannerMediaId?.let { row[Users.bannerMediaId] = EntityID(it, Medias) }
-        }>0
+        } > 0
     }
 }

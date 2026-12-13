@@ -10,6 +10,8 @@ import io.ktor.server.plugins.callid.callIdMdc
 import java.util.UUID
 import org.slf4j.event.Level
 
+/** Request id and call logging */
+
 fun Application.configureMonitoring() {
     install(CallId) {
         retrieveFromHeader(HttpHeaders.XRequestId)

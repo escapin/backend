@@ -12,10 +12,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
+/** Background job that deletes old expired or revoked refresh tokens */
 
-/**
- * **Core task**: Regularly deletes refresh tokens that have expired
- */
 fun Application.startRefreshTokenCleanup(
     repository: RefreshTokenRepository,
     interval: Duration = 6.hours,

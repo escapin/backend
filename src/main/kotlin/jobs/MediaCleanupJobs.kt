@@ -9,9 +9,8 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
-/**
- * **Core task**: Regularly deletes media that have never been linked
- */
+/** Background job that deletes media never linked to anything */
+
 fun Application.startMediaCleanup(
     mediaService: MediaService,
     interval: Duration = 1.hours,

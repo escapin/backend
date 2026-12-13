@@ -16,7 +16,12 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import plugins.AUTH_GITHUB
+
+/** Routes for GitHub login: browser redirect, then code exchange */
 
 fun Route.githubRoutes(
     githubService: GithubService,
@@ -27,6 +32,7 @@ fun Route.githubRoutes(
 
     route("/github") {
         authenticate(AUTH_GITHUB) {
+            // Empty on purpose: the OAuth plugin redirects to GitHub before this runs
             get { }
 
             get("/callback") {
@@ -43,6 +49,10 @@ fun Route.githubRoutes(
                     call.respondRedirect("$appRedirectUri?code=$code")
 
                 } catch (e: Exception) {
+                    if (e is CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                    }
+
                     call.application.log.error("GitHub login failed", e)
                     call.respondRedirect("$appRedirectUri?error=login_failed")
                 }
