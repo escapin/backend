@@ -1,6 +1,6 @@
--- Run CREATE DATABASE escapin and \c escapin before this script.
+-- Run CREATE DATABASE escapin and \c escapin before this script
 
--- Needed for the GEOGRAPHY type.
+-- Needed for the GEOGRAPHY type
 CREATE EXTENSION IF NOT EXISTS postgis;
 
 CREATE TYPE visibility_type AS ENUM ('friends', 'private', 'public');
@@ -53,7 +53,7 @@ ALTER TABLE users
     ADD CONSTRAINT users_avatar_media_fk FOREIGN KEY (avatar_media_id) REFERENCES media(id) ON DELETE SET NULL,
     ADD CONSTRAINT users_banner_media_fk FOREIGN KEY (banner_media_id) REFERENCES media(id) ON DELETE SET NULL;
 
--- Created before pin because pin references it.
+-- Created before pin because pin references it
 CREATE TABLE trip (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id),
@@ -73,7 +73,7 @@ CREATE TABLE pin (
     country_code text,
     latitude double precision NOT NULL,
     longitude double precision NOT NULL,
-    -- Point computed from latitude and longitude, for PostGIS distance queries.
+    -- Point computed from latitude and longitude, for PostGIS distance queries
     geom GEOGRAPHY(Point, 4326) GENERATED ALWAYS AS (
         ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
     ) STORED,
@@ -108,8 +108,8 @@ CREATE TABLE pin_participant (
     PRIMARY KEY (pin_id, user_id)
 );
 
--- One refresh token is one session (one device), only the SHA-256 hash is stored.
--- Each refresh revokes the old token and creates a new one.
+-- One refresh token is one session (one device), only the SHA-256 hash is stored
+-- Each refresh revokes the old token and creates a new one
 CREATE TABLE refresh_token (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -122,7 +122,7 @@ CREATE TABLE refresh_token (
 
 CREATE INDEX refresh_token_user_id_idx ON refresh_token (user_id);
 
--- Nominatim cache: the API handles expiry (90 days, 1 day if empty) and overwrites expired rows.
+-- Nominatim cache: the API handles expiry (90 days, 1 day if empty) and overwrites expired rows
 CREATE TABLE geocode_cache (
     query_normalized text PRIMARY KEY,
     results jsonb NOT NULL,
