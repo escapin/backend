@@ -52,3 +52,5 @@ class UnauthorizedException(code: String, message: String) :
 
 class NotFoundException(code: String, message: String) :
     ApiException(HttpStatusCode.NotFound, code, message)
+class ProfileNotFoundException(code: String, message: String) :
+        ApiException(HttpStatusCode.NotFound, code, message)
