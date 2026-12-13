@@ -9,6 +9,8 @@ import features.auth.token.TokenIssuer
 import features.users.UserRepository
 import security.PasswordHasher
 
+/** Login with email and password, refresh and logout */
+
 class SessionService(
     private val userRepository: UserRepository,
     private val passwordHasher: PasswordHasher,
@@ -18,7 +20,7 @@ class SessionService(
     suspend fun login(request: LoginRequest): TokenResponse {
         val userCred = userRepository.findCredentialsByEmail(request.email)
 
-        // Même erreur dans les deux cas : ne révèle pas si l'e-mail existe
+        // Same error in every case so the existence of an email is not revealed
         if (userCred == null || userCred.passwordHash == null ||
             !passwordHasher.verify(request.password, userCred.passwordHash)
         ) {
@@ -32,7 +34,6 @@ class SessionService(
         return tokenIssuer.refresh(request.refreshToken)
     }
 
-    /** Idempotent : révoquer une session déjà révoquée ne fait rien. */
     suspend fun logout(sessionId: Long) {
         refreshTokenService.revokeSession(sessionId)
     }

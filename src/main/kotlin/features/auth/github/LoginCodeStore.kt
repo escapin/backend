@@ -6,9 +6,8 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * One-off codes sent to the app via a redirect following a browser-based login (GitHub)
- */
+/** One time codes given to the app after a browser login (GitHub) */
+
 class LoginCodeStore(
     private val tokenHasher: TokenHasher = TokenHasher(),
     private val ttl: Duration = Duration.ofSeconds(60),

@@ -4,6 +4,8 @@ import io.ktor.server.application.*
 import io.ktor.server.plugins.ratelimit.*
 import kotlin.time.Duration.Companion.minutes
 
+/** Rate limits for the global API and for each sensitive route */
+
 object RateLimits {
     val REGISTER = RateLimitName("register")
     val PSEUDO_CHECK = RateLimitName("pseudo-check")
@@ -63,17 +65,20 @@ fun Application.configureRateLimiting() {
         register(RateLimits.FRIEND_ACTIONS) {
             rateLimiter(limit = 60, refillPeriod = 1.minutes)
         }
+
         register(RateLimits.GET_PUBLIC_PROFILE) {
             rateLimiter(limit = 5, refillPeriod = 5.minutes)
         }
+
         register(RateLimits.UPDATE_PROFILE) {
             rateLimiter(limit = 5, refillPeriod = 1.minutes)
         }
+
         register(RateLimits.GET_MY_PROFILE) {
             rateLimiter(limit = 10, refillPeriod = 1.minutes)
         }
 
-        // Nominatim est limité à 1 req/s pour tout le serveur : un seul client ne doit pas monopoliser la file.
+        // Nominatim allows 1 request per second, so one client must not fill the queue
         register(RateLimits.GEOCODE) {
             rateLimiter(limit = 30, refillPeriod = 1.minutes)
         }

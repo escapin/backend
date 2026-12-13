@@ -3,7 +3,8 @@ package features.auth
 import features.users.UserResponse
 import kotlinx.serialization.Serializable
 
-/** 1er appel : [idToken] seul. Si `registration_required`, le client renvoie le même token + [pseudo] + [cguAccepted]. */
+/** Request and response models for sign in (toString hides secrets) */
+
 @Serializable
 data class GoogleAuthRequest(
     val idToken: String,
@@ -14,7 +15,6 @@ data class GoogleAuthRequest(
     override fun toString() = "GoogleAuthRequest(pseudo=$pseudo, cguAccepted=$cguAccepted, deviceName=$deviceName, idToken=<redacted>)"
 }
 
-/** Code à usage unique reçu dans la redirection `escapin://auth?code=…` après la connexion GitHub. */
 @Serializable
 data class GithubExchangeRequest(
     val code: String,
@@ -30,7 +30,6 @@ data class RefreshRequest(
     override fun toString() = "RefreshRequest(refreshToken=<redacted>)"
 }
 
-/** [expiresIn] : durée de vie de l'access token en secondes. */
 @Serializable
 data class TokenResponse(
     val accessToken: String,

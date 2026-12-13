@@ -2,14 +2,15 @@ package database
 
 import io.r2dbc.spi.R2dbcException
 
+/** Helpers to detect unique violations and database connection failures */
+
 private const val UNIQUE_VIOLATION = "23505"
 
-// Classe SQLSTATE 08 = erreur de connexion (base éteinte, refusée, coupée…).
+// SQLSTATE class 08 means connection error
 private const val CONNECTION_EXCEPTION_CLASS = "08"
 
 fun Throwable.isUniqueViolation(): Boolean =
     generateSequence(this) { it.cause }.any { it is R2dbcException && it.sqlState == UNIQUE_VIOLATION }
 
-/** Parcourt l'exception et ses causes : vrai si la base n'a pas pu être jointe. */
 fun Throwable.isConnectionFailure(): Boolean =
     generateSequence(this) { it.cause }.any { it is R2dbcException && it.sqlState?.startsWith(CONNECTION_EXCEPTION_CLASS) == true }

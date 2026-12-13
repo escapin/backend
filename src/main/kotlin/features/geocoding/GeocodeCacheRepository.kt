@@ -12,12 +12,13 @@ import org.jetbrains.exposed.v1.r2dbc.upsert
 import java.time.Instant
 import java.time.ZoneOffset
 
+/** Reads and writes cached geocoding results in PostgreSQL */
+
 data class CachedGeocode(val results: List<GeocodeResult>, val createdAt: Instant)
 
 interface GeocodeCache {
     suspend fun find(key: String): CachedGeocode?
 
-    /** Crée ou écrase l'entrée. */
     suspend fun save(key: String, results: List<GeocodeResult>, createdAt: Instant)
 }
 
@@ -25,7 +26,6 @@ private val resultsSerializer = ListSerializer(GeocodeResult.serializer())
 private val cacheJson = Json { ignoreUnknownKeys = true }
 
 class GeocodeCacheRepository(private val database: R2dbcDatabase) : GeocodeCache {
-
     override suspend fun find(key: String): CachedGeocode? = suspendTransaction(database) {
         GeocodeCacheEntries.selectAll()
             .where { GeocodeCacheEntries.queryNormalized eq key }

@@ -24,6 +24,8 @@ import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 import java.time.OffsetDateTime
 import java.util.UUID
 
+/** Database access for media records */
+
 data class MediaRecord(
     val id: UUID,
     val ownerUserId: Long,
@@ -36,17 +38,19 @@ data class MediaRecord(
     val mimeType: String,
 )
 
-private fun ResultRow.toMediaRecord() = MediaRecord(
-    id = this[Medias.id].value,
-    ownerUserId = this[Medias.ownerUserId].value,
-    kind = this[Medias.kind],
-    storageKey = this[Medias.storageKey],
-    thumbnailKey = this[Medias.thumbnailKey],
-    width = this[Medias.width],
-    height = this[Medias.height],
-    sizeBytes = this[Medias.sizeBytes],
-    mimeType = this[Medias.mimeType],
-)
+private fun ResultRow.toMediaRecord(): MediaRecord {
+    return MediaRecord(
+        id = this[Medias.id].value,
+        ownerUserId = this[Medias.ownerUserId].value,
+        kind = this[Medias.kind],
+        storageKey = this[Medias.storageKey],
+        thumbnailKey = this[Medias.thumbnailKey],
+        width = this[Medias.width],
+        height = this[Medias.height],
+        sizeBytes = this[Medias.sizeBytes],
+        mimeType = this[Medias.mimeType],
+    )
+}
 
 private fun UUID.asMediaId() = EntityID(this, Medias)
 private fun Long.asUserId() = EntityID(this, Users)

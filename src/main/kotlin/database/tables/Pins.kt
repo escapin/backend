@@ -14,7 +14,6 @@ object Pins : LongIdTable("pin") {
     val latitude = double("latitude")
     val longitude = double("longitude")
 
-    // Toujours fournie par l'API (date choisie dans le formulaire, sinon aujourd'hui)
     val pinDate = date("pin_date")
 
     val visibility = pgEnumeration(

@@ -10,6 +10,8 @@ import plugins.AUTH_JWT
 import plugins.RateLimits
 import security.currentUser
 
+/** Routes to register, check a pseudo and read the current user */
+
 fun Route.userRoutes(userService: UserService) {
     rateLimit(RateLimits.PSEUDO_CHECK) {
         get("/pseudo-availability") {

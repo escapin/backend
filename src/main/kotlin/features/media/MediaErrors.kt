@@ -3,6 +3,8 @@ package features.media
 import common.ApiException
 import io.ktor.http.*
 
+/** Errors thrown by the media feature */
+
 class MediaTooLargeException(maxBytes: Int) : ApiException(
     HttpStatusCode.PayloadTooLarge,
     "file_too_large",
@@ -25,10 +27,4 @@ class MediaNotFoundException : ApiException(
     HttpStatusCode.NotFound,
     "media_not_found",
     "Media not found."
-)
-
-class MediaUnauthorizedException : ApiException(
-    HttpStatusCode.Unauthorized,
-    "unauthorized",
-    "Authentication required.",
 )

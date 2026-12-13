@@ -11,14 +11,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
+/** Calls Nominatim search and wraps its failures */
+
 const val DEFAULT_NOMINATIM_TIMEOUT_MS = 8_000L
 const val DEFAULT_NOMINATIM_MAX_QUEUE = 10
 const val DEFAULT_NOMINATIM_MAX_WAIT_MS = 10_000L
 
-/** Nominatim injoignable, trop lent, en erreur ou réponse illisible. Jamais mis en cache. */
 open class GeocoderUnavailableException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
 
-/** Timeout ou erreur réseau : la seule panne qui mérite un nouvel essai (pas une réponse 4xx/5xx). */
 class NominatimTransientException(message: String, cause: Throwable? = null) : GeocoderUnavailableException(message, cause)
 
 data class NominatimConfig(
@@ -36,7 +36,7 @@ data class NominatimConfig(
         require(maxWait.isPositive()) { "NOMINATIM_MAX_WAIT_MS must be positive." }
     }
 
-    // Policy Nominatim : identifier l'application et donner un contact.
+    // Nominatim policy: identify the app and give a contact
     val userAgent get() = "Escapin/$appVersion ($contactEmail)"
 
     companion object {
@@ -53,15 +53,10 @@ data class NominatimConfig(
     }
 }
 
-/**
- * Un appel free-form à `/search`. Ni throttle ni retry ici : [GeocodeService] fait passer chaque appel par
- * l'unique [NominatimThrottle] du serveur.
- */
 class NominatimClient(
     private val http: HttpClient,
     private val config: NominatimConfig,
 ) {
-    /** Lève [NominatimTransientException] sur timeout ou erreur réseau, [GeocoderUnavailableException] sinon. */
     suspend fun search(query: String): List<GeocodeResult> {
         val body = fetch(query)
         return try {
@@ -71,25 +66,31 @@ class NominatimClient(
         }
     }
 
-    private suspend fun fetch(query: String): String = try {
-        withTimeoutOrNull(config.timeout) {
-            val response = http.get("${config.baseUrl}/search") {
-                parameter("q", query)
-                parameter("format", "jsonv2")
-                parameter("limit", 5)
-                parameter("accept-language", "fr")
-                parameter("addressdetails", 1)
-                header(HttpHeaders.UserAgent, config.userAgent)
-                header(HttpHeaders.Accept, ContentType.Application.Json.toString())
-            }
-            if (!response.status.isSuccess()) throw GeocoderUnavailableException("Nominatim /search: ${response.status}")
-            response.bodyAsText()
-        } ?: throw NominatimTransientException("Nominatim /search: no response within ${config.timeout}")
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: GeocoderUnavailableException) {
-        throw e
-    } catch (e: Exception) {
-        throw NominatimTransientException("Nominatim /search: ${e::class.simpleName}", e)
+    private suspend fun fetch(query: String): String {
+        try {
+            return withTimeoutOrNull(config.timeout) {
+                val response = http.get("${config.baseUrl}/search") {
+                    parameter("q", query)
+                    parameter("format", "jsonv2")
+                    parameter("limit", 5)
+                    parameter("accept-language", "fr")
+                    parameter("addressdetails", 1)
+                    header(HttpHeaders.UserAgent, config.userAgent)
+                    header(HttpHeaders.Accept, ContentType.Application.Json.toString())
+                }
+                if (!response.status.isSuccess()) throw GeocoderUnavailableException("Nominatim /search: ${response.status}")
+                response.bodyAsText()
+
+            } ?: throw NominatimTransientException("Nominatim /search: no response within ${config.timeout}")
+
+        } catch (e: CancellationException) {
+            throw e
+
+        } catch (e: GeocoderUnavailableException) {
+            throw e
+
+        } catch (e: Exception) {
+            throw NominatimTransientException("Nominatim /search: ${e::class.simpleName}", e)
+        }
     }
 }

@@ -1,6 +1,5 @@
 package features.auth.token
 
-
 import common.UnauthorizedException
 import features.IssuedRefreshToken
 import security.SessionRevocationStore
@@ -8,6 +7,8 @@ import security.TokenHasher
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+
+/** Creates, rotates and revokes refresh tokens */
 
 class RefreshTokenService(
     private val tokenHasher: TokenHasher,
@@ -22,26 +23,29 @@ class RefreshTokenService(
         val tokenHash = tokenHasher.hash(rawToken)
         val expiresAt = now.plus(tokenLifetime)
 
-        val sessionId = repository.insert(userId, tokenHash, deviceName, expiresAt)  // ← on garde l'id
+        val sessionId = repository.insert(userId, tokenHash, deviceName, expiresAt)
 
         return IssuedRefreshToken(sessionId, rawToken,userId)
     }
 
-    suspend fun rotate(rawToken: String): IssuedRefreshToken  {
+    suspend fun rotate(rawToken: String): IssuedRefreshToken {
         val now = OffsetDateTime.now(ZoneOffset.UTC)
         val hashToken = tokenHasher.hash(rawToken)
         val record = repository.findByHash(hashToken)
-        if(record == null ){
+
+        if (record == null ) {
             throw UnauthorizedException("INVALID_REFRESH_TOKEN" , "Session invalide")
-        }else if(record.revokedAt!= null ){
+
+        } else if(record.revokedAt!= null ) {
             throw UnauthorizedException("INVALID_REFRESH_TOKEN" , "Session invalide" )
-        }else if(record.expiresAt.isBefore(now)){
-            throw UnauthorizedException("INVALID_REFRESH_TOKEN" , "Session invalide" )
-        }
-        if(!repository.revoke(record.id)){
+
+        } else if(record.expiresAt.isBefore(now)) {
             throw UnauthorizedException("INVALID_REFRESH_TOKEN" , "Session invalide" )
         }
 
+        if (!repository.revoke(record.id)) {
+            throw UnauthorizedException("INVALID_REFRESH_TOKEN" , "Session invalide" )
+        }
 
         return create(record.userId, record.deviceName)
     }
@@ -59,6 +63,3 @@ class RefreshTokenService(
         revocationStore.revoke(sessionId, accessTokenLifetime)
     }
 }
-
-
-

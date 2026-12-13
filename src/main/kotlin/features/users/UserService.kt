@@ -8,6 +8,8 @@ import features.users.validators.RegisterValidator
 import security.CompromisedPasswordChecker
 import security.PasswordHasher
 
+/** Registration rules and pseudo availability */
+
 class UserService(
     private val userRepository: UserRepository,
     private val passwordHasher: PasswordHasher,

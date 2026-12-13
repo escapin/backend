@@ -4,10 +4,8 @@ import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.ColumnType
 import org.jetbrains.exposed.v1.core.Table
 
-/**
- * Colonne d'un type ENUM PostgreSQL.
- * R2DBC envoie les String en `varchar` : sans cast, Postgres refuse l'INSERT et la comparaison `=`.
- */
+/** Postgres enum column, with a cast because R2DBC sends varchar */
+
 class PgEnumColumnType<T : Enum<T>>(
     private val sqlTypeName: String,
     private val fromDb: (Any) -> T,
@@ -23,7 +21,6 @@ class PgEnumColumnType<T : Enum<T>>(
 
     override fun nonNullValueToString(value: T) = "'${toDb(value)}'"
 
-    // Ex. `?::provider_type` : le paramètre est converti dans le type enum côté Postgres.
     override fun parameterMarker(value: T?) = "?::$sqlTypeName"
 }
 

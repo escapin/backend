@@ -7,6 +7,8 @@ import features.users.UserRepository
 import io.ktor.http.HttpStatusCode
 import kotlin.random.Random
 
+/** Finds or creates the user linked to a GitHub account */
+
 class GithubService(
     private val githubClient: GithubClient,
     private val userRepository: UserRepository

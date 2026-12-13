@@ -11,6 +11,8 @@ import java.net.http.HttpResponse
 import java.security.MessageDigest
 import java.time.Duration
 
+/** Checks if a password appears in known data leaks, with an offline fallback */
+
 class CompromisedPasswordChecker(
     private val client: HttpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(3))
@@ -22,6 +24,7 @@ class CompromisedPasswordChecker(
 
     suspend fun isCompromised(password: String): Boolean {
         val sha1 = password.toSha1UpperCase()
+        // Only the first 5 characters of the hash are sent to the service
         val prefix = sha1.substring(0, 5)
         val suffix = sha1.substring(5)
 
@@ -37,6 +40,7 @@ class CompromisedPasswordChecker(
             val response = withContext(Dispatchers.IO) {
                 client.send(request, HttpResponse.BodyHandlers.ofString())
             }
+
             if (response.statusCode() != 200) {
                 log.warn("Pwned Passwords returned HTTP ${response.statusCode()}, using offline check")
                 return offlineCheck(password)
@@ -50,6 +54,7 @@ class CompromisedPasswordChecker(
 
         } catch (e: CancellationException) {
             throw e
+
         } catch (e: Exception) {
             log.warn("Pwned Passwords unreachable, using offline check: ${e.message}")
             offlineCheck(password)

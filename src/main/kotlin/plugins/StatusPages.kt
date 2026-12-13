@@ -12,6 +12,8 @@ import io.ktor.server.plugins.statuspages.*
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.MissingFieldException
 
+/** Turns exceptions into error responses */
+
 @OptIn(ExperimentalSerializationApi::class)
 fun Application.configureStatusPages() {
     install(StatusPages) {
@@ -62,7 +64,7 @@ fun Application.configureStatusPages() {
         exception<Throwable> { call, cause ->
             call.application.log.error("Unhandled error on ${call.request.local.uri}", cause)
 
-            // Base injoignable : 503 explicite plutôt qu'un 500 opaque.
+            // Database down: a clear 503 instead of a vague 500
             val problem = if (cause.isConnectionFailure()) {
                 ProblemDetail(
                     title = HttpStatusCode.ServiceUnavailable.description,

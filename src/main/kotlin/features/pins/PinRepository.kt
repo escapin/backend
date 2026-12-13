@@ -29,6 +29,8 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
 
+/** Database access for pins, photos and participants */
+
 data class PinRecord(
     val id: Long,
     val owner: Friend,
@@ -67,8 +69,7 @@ private fun ResultRow.toPinRecord() = PinRecord(
 )
 
 class PinRepository(private val database: R2dbcDatabase) {
-
-    // Photos utilisables pour un nouveau pin : à l'utilisateur, de type pin_photo, pas encore liées à un pin
+    // Only own pin photos that are not linked to a pin yet
     suspend fun findAttachableMediaIds(userId: Long, mediaIds: Collection<UUID>): Set<UUID> {
         if (mediaIds.isEmpty()) return emptySet()
         return suspendTransaction(database) {
@@ -85,7 +86,6 @@ class PinRepository(private val database: R2dbcDatabase) {
         }
     }
 
-    // Pin + photos + participants dans une seule transaction
     suspend fun create(userId: Long, pin: NewPin): Long = suspendTransaction(database) {
         val pinId = Pins.insertAndGetId {
             it[Pins.userId] = userId
@@ -121,7 +121,6 @@ class PinRepository(private val database: R2dbcDatabase) {
 
     suspend fun findByOwner(userId: Long): List<PinRecord> = findWhere { Pins.userId eq userId }
 
-    // Pins des amis, sauf ceux qu'ils ont gardés pour eux (visibility = private)
     suspend fun findVisibleToFriends(ownerIds: Collection<Long>): List<PinRecord> {
         if (ownerIds.isEmpty()) return emptyList()
         return findWhere { (Pins.userId inList ownerIds) and (Pins.visibility neq Visibility.PRIVATE) }

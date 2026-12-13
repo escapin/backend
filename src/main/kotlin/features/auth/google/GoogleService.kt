@@ -14,10 +14,8 @@ import features.users.UserResponse
 import features.users.validators.RegisterValidator
 import io.ktor.http.*
 
-/**
- * Connexion Google : l'app envoie un ID token, on ouvre une session Escapin (access + refresh token).
- * Compte inconnu → `registration_required`, puis l'app rappelle avec pseudo + CGU.
- */
+/** Google sign in: opens a session or asks the app to register first */
+
 class GoogleService(
     private val userRepository: UserRepository,
     private val tokenVerifier: GoogleTokenVerifier,
@@ -26,11 +24,12 @@ class GoogleService(
     suspend fun login(request: GoogleAuthRequest): AuthResponse {
         val identity = verify(request.idToken)
 
-        // Compte déjà lié à ce Google : connexion directe.
-        userRepository.findUserByProvider(ProviderType.GOOGLE, identity.subject)?.let { return authResponse(it, request.deviceName) }
+        userRepository.findUserByProvider(ProviderType.GOOGLE, identity.subject)?.let {
+            return authResponse(it, request.deviceName)
+        }
 
-        // Vérifié avant le pseudo : inutile de faire remplir un formulaire voué à échouer.
-        // Pas de liaison auto : l'e-mail d'un compte mot de passe n'est jamais vérifié.
+        // Checked before the pseudo so the user does not fill a form that will fail
+        // No automatic link: the email of a password account is never verified
         if (isEmailUsed(identity.email)) throw emailTaken()
 
         val rawPseudo = request.pseudo ?: throw ApiException(
@@ -47,9 +46,10 @@ class GoogleService(
     private suspend fun verify(idToken: String): GoogleIdentity {
         val identity = try {
             tokenVerifier.verify(idToken)
-        } catch (e: GoogleUnavailableException) {
+        } catch (_: GoogleUnavailableException) {
             throw ApiException(HttpStatusCode.ServiceUnavailable, "google_unavailable", "Google is unavailable.")
         }
+
         return identity ?: throw ApiException(
             HttpStatusCode.Unauthorized,
             "invalid_google_token",
@@ -61,10 +61,10 @@ class GoogleService(
         val pseudo = rawPseudo.trim()
         val errors = listOfNotNull(
             RegisterValidator.pseudoError(pseudo),
-            // Ajoutée seulement si les CGU ne sont pas acceptées.
             FieldError("cguAccepted", "must_be_accepted", "You must accept the terms of use.")
                 .takeIf { cguAccepted != true },
         )
+
         if (errors.isNotEmpty()) throw ValidationException(errors)
         return pseudo
     }
@@ -83,21 +83,24 @@ class GoogleService(
                 surname = surname,
             )
             UserResponse(id = id, pseudo = pseudo, name = name, surname = surname)
+
         } catch (e: Exception) {
             if (!e.isUniqueViolation()) throw e
-            // Deux requêtes simultanées : si l'autre a créé ce compte Google, on le renvoie.
             userRepository.findUserByProvider(ProviderType.GOOGLE, identity.subject)
+                // Two requests at once: return the account created by the other one.
                 ?: throw if (isEmailUsed(identity.email)) emailTaken() else pseudoTaken()
         }
     }
 
     private suspend fun isEmailUsed(email: String?) = email != null && userRepository.existsByEmail(email)
 
-    private suspend fun authResponse(user: UserResponse, deviceName: String?) =
-        AuthResponse(tokenIssuer.open(user.id, deviceName), user)
+    private suspend fun authResponse(user: UserResponse, deviceName: String?): AuthResponse {
+        return AuthResponse(tokenIssuer.open(user.id, deviceName), user)
+    }
 
-    private fun cleanProfileName(value: String?): String? =
-        value?.filterNot(Char::isISOControl)?.trim()?.take(NAME_MAX_LENGTH)?.ifEmpty { null }
+    private fun cleanProfileName(value: String?): String? {
+        return value?.filterNot(Char::isISOControl)?.trim()?.take(NAME_MAX_LENGTH)?.ifEmpty { null }
+    }
 
     private fun emailTaken() = ConflictException("email_taken", "An account with this email already exists.")
 

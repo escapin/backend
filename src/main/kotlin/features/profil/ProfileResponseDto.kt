@@ -2,6 +2,8 @@ package features.profil
 
 import kotlinx.serialization.Serializable
 
+/** Request and response models for profiles */
+
 @Serializable
 data class PublicProfileResponse(
     val name : String?=null,
@@ -10,6 +12,7 @@ data class PublicProfileResponse(
     val avatarMediaId : String?=null,
     val bannerMediaId : String?=null
 )
+
 @Serializable
 data class UpdateProfileRequest(
     val name: String?=null,
@@ -20,6 +23,7 @@ data class UpdateProfileRequest(
     val avatarMediaId: String?=null,
     val bannerMediaId: String?=null,
 )
+
 @Serializable
 data class ProfileResponse(
     val id :Long ,

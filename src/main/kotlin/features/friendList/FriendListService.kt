@@ -6,37 +6,40 @@ import common.ValidationException
 import common.NotFoundException
 import database.isUniqueViolation
 
+/** Rules for friends and friend requests */
 
-class   FriendListService(
-    private val repository : FriendListRepository,
+class FriendListService (
+    private val repository: FriendListRepository,
 ) {
-
-    suspend fun getFriends(idUser : Long):List<Friend>{
-        return repository.getAllFriends(idUser);
+    suspend fun getFriends(idUser: Long): List<Friend> {
+        return repository.getAllFriends(idUser)
     }
 
-    suspend fun getFriendRequests(idUser: Long):List<Friend>{
-        return repository.getFriendRequests(idUser);
+    suspend fun getFriendRequests(idUser: Long): List<Friend> {
+        return repository.getFriendRequests(idUser)
     }
 
-    // renvoie true si l'amitié a été acceptée automatiquement
     suspend fun sendFriendRequest(idUser: Long, idFriend: Long): FriendRequestOutcome {
         if (idUser == idFriend) {
             throw ValidationException(listOf(FieldError("idFriend", "self_request", "You cannot add yourself.")))
         }
+
         if (repository.areFriends(idUser, idFriend)) {
             throw ConflictException("already_friends", "You are already friends.")
         }
 
         return try {
             repository.sendFriendRequest(idUser, idFriend)
+
         } catch (e: Exception) {
             if (e.isUniqueViolation()) {
                 throw ConflictException("request_already_sent", "Friend request already sent.")
             }
+
             throw e
         }
     }
+
     suspend fun acceptFriendRequest(idUser: Long, idSender: Long) {
         if (!repository.acceptFriendRequest(idUser, idSender)) {
             throw NotFoundException("request_not_found", "No pending friend request from this user.")

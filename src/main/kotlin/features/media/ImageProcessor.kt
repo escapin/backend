@@ -15,6 +15,8 @@ import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
 import kotlin.math.max
 
+/** Validates, resizes and re-encodes images as JPEG without metadata */
+
 class ProcessedImage(
     val fullBytes: ByteArray,
     val thumbBytes: ByteArray,
@@ -25,14 +27,6 @@ class ProcessedImage(
     val sizeBytes: Int get() = fullBytes.size
 }
 
-/**
- * **Utility class for processing images**
- *
- * 1. Validates the image (magic bytes + dimensions)
- * 2. Corrects the EXIF orientation
- * 3. Resizes (full size + thumbnail)
- * 4. Re-encodes as JPEG without metadata
- */
 class ImageProcessor(
     private val maxFullSide: Int = 2048,
     private val thumbSide: Int = 400,
@@ -70,10 +64,10 @@ class ImageProcessor(
             if (max(srcWidth, srcHeight) > maxFullSide) builder.size(maxFullSide, maxFullSide) else builder.scale(1.0)
             builder.asBufferedImage()
 
-        } catch (e: IOException) {
+        } catch (_: IOException) {
             throw UnsupportedImageException()
 
-        } catch (e: RuntimeException) {
+        } catch (_: RuntimeException) {
             throw UnsupportedImageException()
         }
 
@@ -97,7 +91,7 @@ class ImageProcessor(
                 reader.setInput(iis, true, true)
                 return reader.getWidth(0) to reader.getHeight(0)
 
-            } catch (e: IOException) {
+            } catch (_: IOException) {
                 throw UnsupportedImageException()
 
             } finally {
@@ -115,6 +109,7 @@ class ImageProcessor(
     private fun flattenToRgb(image: BufferedImage): BufferedImage {
         val rgb = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
         val g = rgb.createGraphics()
+
         try {
             g.color = Color.WHITE
             g.fillRect(0, 0, image.width, image.height)
@@ -123,6 +118,7 @@ class ImageProcessor(
         } finally {
             g.dispose()
         }
+
         return rgb
     }
 
@@ -136,7 +132,8 @@ class ImageProcessor(
             val out = ByteArrayOutputStream()
             ImageIO.createImageOutputStream(out).use { ios ->
                 writer.output = ios
-                writer.write(null, IIOImage(image, null, null), params) // métadonnées null => pas d'EXIF
+                // Null metadata means no EXIF in the output
+                writer.write(null, IIOImage(image, null, null), params)
             }
             return out.toByteArray()
 

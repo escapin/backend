@@ -5,6 +5,8 @@ import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
+/** Connects to PostgreSQL with R2DBC */
+
 fun Application.configureDatabase(): R2dbcDatabase {
     val config = environment.config
     val url = config.property("database.url").getString()

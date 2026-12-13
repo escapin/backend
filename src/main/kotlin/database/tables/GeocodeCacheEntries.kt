@@ -3,7 +3,8 @@ package database.tables
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 
-/** Réponses Nominatim déjà converties, indexées par requête normalisée (+ viewbox). */
+/** Cache table for Nominatim results, by normalized query */
+
 object GeocodeCacheEntries : Table("geocode_cache") {
     val queryNormalized = text("query_normalized")
     val results = jsonb("results")
