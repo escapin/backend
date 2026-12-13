@@ -21,8 +21,8 @@ class ProfileService(
             name = p.name,
             pseudo= p.pseudo,
             surname = p.surname,
-            avatarMediaId = p.avatarMediaId?.let { medias[UUID.fromString(it)] } as String?,
-            bannerMediaId = p.bannerMediaId?.let { medias[UUID.fromString(it)] } as String?,
+            avatarMediaId = p.avatarMediaId?.let { medias[UUID.fromString(it)]?.url },
+            bannerMediaId = p.bannerMediaId?.let { medias[UUID.fromString(it)]?.url },
         )
     }
     suspend fun getProfile(id: Long): ProfileResponse {
@@ -37,8 +37,8 @@ class ProfileService(
             pseudo= p.pseudo,
             surname = p.surname,
             homeCity = p.homeCity,
-            avatarMediaId = p.avatarMediaId?.let { medias[UUID.fromString(it)] } as String?,
-            bannerMediaId = p.bannerMediaId?.let { medias[UUID.fromString(it)] } as String?,
+            avatarMediaId = p.avatarMediaId?.let { medias[UUID.fromString(it)]?.url },
+            bannerMediaId = p.bannerMediaId?.let { medias[UUID.fromString(it)]?.url },
         )
     }
     /**
