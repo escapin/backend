@@ -30,8 +30,9 @@ API REST de l'app mobile Escapin (épingler ses voyages sur une carte et les par
 - **Médias** : upload d'images (`avatar`, `banner`, `pin_photo`, `voyage_cover`, 10 Mo max) vers un stockage S3-compatible, réencodage JPEG + miniature, lecture par URL présignée (1 h). Un job supprime toutes les heures les médias orphelins de plus de 24 h.
 - **Géocodage** : recherche de lieux via Nominatim (OpenStreetMap), limitée à 1 requête/s pour tout le serveur, avec cache en base (90 jours si résultats, 1 jour si vide).
 - **Exploitation** : `/health`, `/ready` (PostgreSQL + Redis), Swagger UI optionnel, rate limiting par route, `X-Request-Id` propagé dans les logs, erreurs au format *problem details* (`type`, `title`, `status`, `detail`, `code`).
+- **Pins** : création d'un pin (titre, coordonnées, lieu, date, souvenir, amis présents, photos `pin_photo` déjà uploadées, visibilité `friends` / `private` / `public`), liste de ses pins et des pins de ses amis (sauf `private`).
 
-Le schéma SQL contient aussi les tables `trip`, `pin`, `pin_media` et `pin_participant`, mais **aucun endpoint ne les expose encore sur `main`**.
+La table `trip` existe dans le schéma SQL mais aucun endpoint ne l'expose encore.
 
 ## Stack
 
@@ -183,7 +184,7 @@ curl -X POST http://localhost:8080/api/v1/sessions -H 'Content-Type: application
 curl http://localhost:8080/api/v1/me -H "Authorization: Bearer <accessToken>"
 ```
 
-Le dossier `postman/` contient une collection (inscription, login, recherches de géocodage avec tests) et un environnement *Escapin – local* (`baseUrl` = `http://localhost:8080`) à importer dans Postman.
+Le dossier `postman/` contient deux collections (géocodage ; pins : comptes testeur + ami, création et lecture des pins, avec tests) et un environnement *Escapin – local* (`baseUrl` = `http://localhost:8080`) à importer dans Postman.
 
 ## Tests
 
@@ -266,6 +267,9 @@ Préfixe `/api/v1` sauf pour les quatre premières routes. « JWT » = en-tête 
 | GET | `/api/v1/media/{id}` | JWT | Métadonnées + URL présignée (1 h) | global |
 | DELETE | `/api/v1/media/{id}` | JWT | Supprime le média → 204 | global |
 | GET | `/api/v1/geocode?q=` | JWT | Recherche de lieu (`q` : 2 à 200 caractères) ; 404 `ADDRESS_NOT_FOUND`, 503 `GEOCODER_UNAVAILABLE` / `GEOCODER_BUSY` | 30/min |
+| POST | `/api/v1/pins` | JWT | Crée un pin : `title`, `latitude`, `longitude` requis ; `place`, `countryCode`, `pinDate` (`YYYY-MM-DD`, défaut aujourd'hui), `description`, `participantIds` (amis), `mediaIds` (`pin_photo` non utilisées), `visibility` (défaut `friends`) → 201 | 20/min |
+| GET | `/api/v1/me/pins` | JWT | Pins de l'utilisateur connecté (plus récents d'abord) | 60/min |
+| GET | `/api/v1/me/friends/pins` | JWT | Pins `friends` et `public` des amis | 60/min |
 
 ## Docker et déploiement
 

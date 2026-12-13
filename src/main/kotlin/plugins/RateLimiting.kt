@@ -15,6 +15,8 @@ object RateLimits {
     val FRIEND_SEARCH = RateLimitName("friend-search")
     val FRIEND_ACTIONS = RateLimitName("friend-actions")
     val GEOCODE = RateLimitName("geocode")
+    val PIN_CREATE = RateLimitName("pin-create")
+    val PIN_READ = RateLimitName("pin-read")
 }
 
 fun Application.configureRateLimiting() {
@@ -62,6 +64,14 @@ fun Application.configureRateLimiting() {
         // Nominatim est limité à 1 req/s pour tout le serveur : un seul client ne doit pas monopoliser la file.
         register(RateLimits.GEOCODE) {
             rateLimiter(limit = 30, refillPeriod = 1.minutes)
+        }
+
+        register(RateLimits.PIN_CREATE) {
+            rateLimiter(limit = 20, refillPeriod = 1.minutes)
+        }
+
+        register(RateLimits.PIN_READ) {
+            rateLimiter(limit = 60, refillPeriod = 1.minutes)
         }
     }
 }

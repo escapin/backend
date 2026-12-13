@@ -14,11 +14,12 @@ object Pins : LongIdTable("pin") {
     val latitude = double("latitude")
     val longitude = double("longitude")
 
-    val pinDate = date("pin_date").databaseGenerated()
+    // Toujours fournie par l'API (date choisie dans le formulaire, sinon aujourd'hui)
+    val pinDate = date("pin_date")
 
-    val visibility = customEnumeration(
+    val visibility = pgEnumeration(
         name = "visibility",
-        sql = "visibility_type",
+        sqlTypeName = "visibility_type",
         fromDb = { Visibility.fromDb(it as String) },
         toDb = { it.db },
     )

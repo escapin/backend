@@ -23,6 +23,9 @@ import features.media.ImageProcessor
 import features.media.MediaRepository
 import features.media.MediaService
 import features.media.mediaRoutes
+import features.pins.PinRepository
+import features.pins.PinService
+import features.pins.pinRoutes
 import jobs.startMediaCleanup
 import features.users.UserRepository
 import features.users.UserService
@@ -79,12 +82,19 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
         passwordHasher = passwordHasher,
         compromisedPasswordChecker = CompromisedPasswordChecker(),
     )
-    val friendListService = FriendListService(FriendListRepository(database))
+    val friendListRepository = FriendListRepository(database)
+    val friendListService = FriendListService(friendListRepository)
 
     val mediaService = MediaService(
         repository = MediaRepository(database),
         storage = configureMediaStorage(),
         processor = ImageProcessor(),
+    )
+
+    val pinService = PinService(
+        repository = PinRepository(database),
+        friendListRepository = friendListRepository,
+        mediaService = mediaService,
     )
 
     // Une seule instance de GeocodeService : son throttle Nominatim est global à tout le serveur.
@@ -129,6 +139,7 @@ fun Application.configureRouting(database: R2dbcDatabase, httpClient: HttpClient
             FriendListRoutes(friendListService)
             mediaRoutes(mediaService)
             geocodeRoutes(geocodeService)
+            pinRoutes(pinService)
         }
     }
 }
