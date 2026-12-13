@@ -138,6 +138,60 @@ paths:
           description: "Profil"
         "401":
           description: "Access token absent, invalide ou expiré, ou session révoquée (invalid_access_token) : tenter /sessions/refresh"
+  /geocode:
+    get:
+      summary: "Géocode une adresse saisie librement"
+      description: >
+        Renvoie jusqu'à 5 candidats Nominatim, dans l'ordre de pertinence, pour que l'utilisateur choisisse le lieu du pin.
+        Les candidats à moins de 10 km d'un candidat mieux classé sont retirés (doublons) ; les labels sont distincts.
+        Réponses mises en cache (90 j, 1 j si introuvable). Nominatim est limité à 1 requête/s pour tout le serveur :
+        une requête hors cache attend son tour dans une file (10 requêtes et 10 s d'attente au plus, sinon GEOCODER_BUSY).
+        Seul `q` est lu : tout autre paramètre est ignoré.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: "Texte libre, 2 à 200 caractères après trim (ex. \"Corfou Grèce\", \"rue Trieu Kaisin 21 Charleroi\")"
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Candidats"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GeocodeResult"
+        "400":
+          description: "q absent, trop court ou trop long (invalid_query)"
+        "401":
+          description: "Access token absent, invalide ou expiré (invalid_access_token)"
+        "404":
+          description: "Aucun résultat : {\"error\": \"ADDRESS_NOT_FOUND\"}"
+        "429":
+          description: "Trop de requêtes (rate_limited)"
+        "503":
+          description: >
+            {"error": "GEOCODER_UNAVAILABLE"} : Nominatim injoignable ou trop lent (après un nouvel essai), en erreur ou
+            réponse illisible. {"error": "GEOCODER_BUSY"} : file d'attente Nominatim pleine ou attente trop longue,
+            réessayer après Retry-After secondes.
+          headers:
+            Retry-After:
+              description: "Uniquement pour GEOCODER_BUSY : secondes avant de réessayer"
+              schema:
+                type: integer
+                example: 5
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum: [GEOCODER_UNAVAILABLE, GEOCODER_BUSY]
 components:
   securitySchemes:
     bearerAuth:
@@ -195,6 +249,45 @@ components:
               type: string
             surname:
               type: string
+    GeocodeResult:
+      type: object
+      properties:
+        label:
+          type: string
+          description: "Nom + localité si différente + pays (+ région pour départager des homonymes) ; distinct entre candidats"
+          example: "Rue Trieu Kaisin 21, Charleroi, Belgique"
+        name:
+          type: string
+          description: "Nom court du lieu (name Nominatim, sinon rue + numéro, sinon localité)"
+          example: "Rue Trieu Kaisin 21"
+        lat:
+          type: number
+          format: double
+        lon:
+          type: number
+          format: double
+        boundingBox:
+          type: object
+          properties:
+            minLat:
+              type: number
+              format: double
+            maxLat:
+              type: number
+              format: double
+            minLon:
+              type: number
+              format: double
+            maxLon:
+              type: number
+              format: double
+        type:
+          type: string
+          description: "addresstype Nominatim (city, town, village, island, road, building…)"
+        countryCode:
+          type: string
+          nullable: true
+          description: "ISO 3166-1 alpha-2 en majuscules (BE, GR…)"
     PingResponse:
       type: object
       properties:

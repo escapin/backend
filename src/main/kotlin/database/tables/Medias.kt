@@ -5,9 +5,9 @@ import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 
 object Medias : UUIDTable("media") {
     val ownerUserId = reference("owner_user_id", Users)
-    val kind = customEnumeration(
+    val kind = pgEnumeration(
         name = "kind",
-        sql = "media_kind",
+        sqlTypeName = "media_kind",
         fromDb = { value -> MediaKind.fromDb(value as String) },
         toDb = { kindEnum -> kindEnum.db },
     )

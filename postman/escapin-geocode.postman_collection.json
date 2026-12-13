@@ -1,0 +1,497 @@
+{
+  "info": {
+    "name": "Escapin – Géocodage",
+    "description": "GET /api/v1/geocode contre un serveur local. Exécuter dans l'ordre (Collection Runner) :\ninscription du compte de test (201, ou 409 s'il existe déjà), login (stocke accessToken), puis les recherches.\n\nLes recherches hors cache interrogent le Nominatim configuré côté serveur (NOMINATIM_BASE_URL), en file à\n1 requête/s. Un 503 GEOCODER_BUSY (file pleine, header Retry-After) ou GEOCODER_UNAVAILABLE fait échouer\nla requête concernée : relancer après quelques secondes.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Pour toutes les requêtes : un 503 du géocodage doit avoir le format documenté.",
+          "if (pm.response.code === 503) {",
+          "    pm.test(\"503 : GEOCODER_UNAVAILABLE ou GEOCODER_BUSY\", () => {",
+          "        const error = pm.response.json().error;",
+          "        pm.expect([\"GEOCODER_UNAVAILABLE\", \"GEOCODER_BUSY\"]).to.include(error);",
+          "        if (error === \"GEOCODER_BUSY\") pm.expect(pm.response.headers.get(\"Retry-After\")).to.eql(\"5\");",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Inscription du compte de test",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "users"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "Une seule fois : 409 ensuite (compte déjà existant), accepté.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pseudo\": \"geocode_tester\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"cguAccepted\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 créé, ou 409 déjà existant\", () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Login (stocke accessToken)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/sessions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "sessions"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "L'access token vit 15 minutes : relancer cette requête ensuite.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"deviceName\": \"postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 : session créée\", () => pm.response.to.have.status(201));",
+              "",
+              "const accessToken = pm.response.json().accessToken;",
+              "pm.test(\"accessToken présent\", () => pm.expect(accessToken).to.be.a(\"string\").that.is.not.empty);",
+              "pm.environment.set(\"accessToken\", accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Charleroi",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/geocode?q=Charleroi",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "geocode"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "Charleroi"
+            }
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 : candidats pour \\\"Charleroi\\\"\", () => pm.response.to.have.status(200));",
+              "",
+              "pm.test(\"lat et lon sont des nombres\", () => {",
+              "    const results = pm.response.json();",
+              "    pm.expect(results).to.be.an(\"array\").that.is.not.empty;",
+              "    results.forEach(r => {",
+              "        pm.expect(r.lat, r.label).to.be.a(\"number\");",
+              "        pm.expect(r.lon, r.label).to.be.a(\"number\");",
+              "    });",
+              "});",
+              "",
+              "pm.test(\"labels distincts\", () => {",
+              "    const labels = pm.response.json().map(r => r.label);",
+              "    pm.expect(new Set(labels).size, labels.join(\" | \")).to.eql(labels.length);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Waterloo (ambigu)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/geocode?q=Waterloo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "geocode"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "Waterloo"
+            }
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "description": "Homonymes : Belgique, Canada, États-Unis… avec des labels distincts."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 : candidats pour \\\"Waterloo\\\"\", () => pm.response.to.have.status(200));",
+              "",
+              "pm.test(\"lat et lon sont des nombres\", () => {",
+              "    const results = pm.response.json();",
+              "    pm.expect(results).to.be.an(\"array\").that.is.not.empty;",
+              "    results.forEach(r => {",
+              "        pm.expect(r.lat, r.label).to.be.a(\"number\");",
+              "        pm.expect(r.lon, r.label).to.be.a(\"number\");",
+              "    });",
+              "});",
+              "",
+              "pm.test(\"labels distincts\", () => {",
+              "    const labels = pm.response.json().map(r => r.label);",
+              "    pm.expect(new Set(labels).size, labels.join(\" | \")).to.eql(labels.length);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. corfou grece (accent manquant)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/geocode?q=corfou grece",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "geocode"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "corfou grece"
+            }
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 : candidats pour \\\"corfou grece\\\"\", () => pm.response.to.have.status(200));",
+              "",
+              "pm.test(\"lat et lon sont des nombres\", () => {",
+              "    const results = pm.response.json();",
+              "    pm.expect(results).to.be.an(\"array\").that.is.not.empty;",
+              "    results.forEach(r => {",
+              "        pm.expect(r.lat, r.label).to.be.a(\"number\");",
+              "        pm.expect(r.lon, r.label).to.be.a(\"number\");",
+              "    });",
+              "});",
+              "",
+              "pm.test(\"labels distincts\", () => {",
+              "    const labels = pm.response.json().map(r => r.label);",
+              "    pm.expect(new Set(labels).size, labels.join(\" | \")).to.eql(labels.length);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. rue Trieu Kaisin 21 Charleroi (adresse précise)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/geocode?q=rue Trieu Kaisin 21 Charleroi",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "geocode"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "rue Trieu Kaisin 21 Charleroi"
+            }
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 : candidats pour \\\"rue Trieu Kaisin 21 Charleroi\\\"\", () => pm.response.to.have.status(200));",
+              "",
+              "pm.test(\"lat et lon sont des nombres\", () => {",
+              "    const results = pm.response.json();",
+              "    pm.expect(results).to.be.an(\"array\").that.is.not.empty;",
+              "    results.forEach(r => {",
+              "        pm.expect(r.lat, r.label).to.be.a(\"number\");",
+              "        pm.expect(r.lon, r.label).to.be.a(\"number\");",
+              "    });",
+              "});",
+              "",
+              "pm.test(\"labels distincts\", () => {",
+              "    const labels = pm.response.json().map(r => r.label);",
+              "    pm.expect(new Set(labels).size, labels.join(\" | \")).to.eql(labels.length);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. xqzwvk (introuvable)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/geocode?q=xqzwvk",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "geocode"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "xqzwvk"
+            }
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"error = ADDRESS_NOT_FOUND\", () => pm.expect(pm.response.json().error).to.eql(\"ADDRESS_NOT_FOUND\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. q vide",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/geocode?q=",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "geocode"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": ""
+            }
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"code = invalid_query\", () => pm.expect(pm.response.json().code).to.eql(\"invalid_query\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Sans token",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/geocode?q=Charleroi",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "geocode"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "Charleroi"
+            }
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -15,13 +15,14 @@ import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.*
+import plugins.AUTH_JWT
 import plugins.RateLimits
 import java.io.ByteArrayOutputStream
 
 private const val MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
 fun Route.mediaRoutes(mediaService: MediaService) {
-    authenticate("auth-jwt") {
+    authenticate(AUTH_JWT) {
         route("/media") {
             rateLimit(RateLimits.MEDIA_UPLOAD) {
                 post {

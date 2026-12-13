@@ -1,0 +1,51 @@
+[
+  {
+    "place_id": 108873361,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "relation",
+    "osm_id": 2263713,
+    "lat": "39.6249838",
+    "lon": "19.9223461",
+    "category": "place",
+    "type": "island",
+    "place_rank": 17,
+    "importance": 0.6407524919007927,
+    "addresstype": "island",
+    "name": "Corfou",
+    "display_name": "Corfou, Région des Îles Ioniennes, Grèce",
+    "address": {
+      "island": "Corfou",
+      "state": "Région des Îles Ioniennes",
+      "ISO3166-2-lvl4": "GR-F",
+      "country": "Grèce",
+      "country_code": "gr"
+    },
+    "boundingbox": ["39.3725421", "39.8065938", "19.6227385", "20.1214913"]
+  },
+  {
+    "place_id": 108765302,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "node",
+    "osm_id": 64278217,
+    "lat": "39.6239619",
+    "lon": "19.9214817",
+    "category": "place",
+    "type": "city",
+    "place_rank": 16,
+    "importance": 0.5281654438286447,
+    "addresstype": "city",
+    "name": "Corfou",
+    "display_name": "Corfou, Municipalité de Corfou Centre et Îles Diapontiques, Unité régionale de Corfou, Région des Îles Ioniennes, 491 00, Grèce",
+    "address": {
+      "city": "Corfou",
+      "municipality": "Municipalité de Corfou Centre et Îles Diapontiques",
+      "county": "Unité régionale de Corfou",
+      "state": "Région des Îles Ioniennes",
+      "ISO3166-2-lvl4": "GR-F",
+      "postcode": "491 00",
+      "country": "Grèce",
+      "country_code": "gr"
+    },
+    "boundingbox": ["39.4639619", "39.7839619", "19.7614817", "20.0814817"]
+  }
+]

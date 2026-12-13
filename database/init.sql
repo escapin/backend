@@ -124,3 +124,11 @@ CREATE TABLE refresh_token (
 
 -- Pour retrouver vite les sessions d'un utilisateur
 CREATE INDEX refresh_token_user_id_idx ON refresh_token (user_id);
+
+-- Cache des réponses Nominatim (GET /geocode). Clé : requête normalisée (+ viewbox).
+-- Expiration gérée par l'API : 90 j si résultats, 1 j si vide ; l'entrée expirée est écrasée.
+CREATE TABLE geocode_cache (
+    query_normalized text PRIMARY KEY,
+    results jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);

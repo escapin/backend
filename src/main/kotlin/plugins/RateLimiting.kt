@@ -17,6 +17,7 @@ object RateLimits {
     val GET_PUBLIC_PROFILE = RateLimitName("get-public-profile")
     val GET_MY_PROFILE = RateLimitName("get-my-profile")
     val UPDATE_PROFILE = RateLimitName("update-profile")
+    val GEOCODE = RateLimitName("geocode")
 }
 
 fun Application.configureRateLimiting() {
@@ -68,6 +69,11 @@ fun Application.configureRateLimiting() {
         }
         register(RateLimits.GET_MY_PROFILE) {
             rateLimiter(limit = 10, refillPeriod = 1.minutes)
+        }
+
+        // Nominatim est limité à 1 req/s pour tout le serveur : un seul client ne doit pas monopoliser la file.
+        register(RateLimits.GEOCODE) {
+            rateLimiter(limit = 30, refillPeriod = 1.minutes)
         }
     }
 }

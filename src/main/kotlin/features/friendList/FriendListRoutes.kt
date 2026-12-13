@@ -13,10 +13,10 @@ import plugins.RateLimits
 import common.userId
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.post
+import plugins.AUTH_JWT
 
 fun Route.FriendListRoutes(friendListService: FriendListService) {
-
-    authenticate("auth-jwt") {
+    authenticate(AUTH_JWT) {
         rateLimit(RateLimits.FRIEND_REQUEST_SEND) {
             post("/friend-requests/{friendId}") {
                 val friendId = call.parameters["friendId"]?.toLongOrNull()
@@ -44,7 +44,7 @@ fun Route.FriendListRoutes(friendListService: FriendListService) {
                 call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respond(friendListService.getFriendRequests(call.userId()))
             }
-            post("/me/friend-requests/{id}/accept") {
+            post("/me/friend-requests/{friendId}/accept") {
                 val friendId = call.parameters["friendId"]?.toLongOrNull()
                     ?: throw ValidationException(
                         listOf(
@@ -58,7 +58,7 @@ fun Route.FriendListRoutes(friendListService: FriendListService) {
                 call.respond(HttpStatusCode.NoContent)
             }
 
-            post("/me/friend-requests/{id}") {
+            post("/me/friend-requests/{friendId}") {
                 val friendId = call.parameters["friendId"]?.toLongOrNull()
                 ?: throw ValidationException(
                     listOf(
@@ -72,7 +72,7 @@ fun Route.FriendListRoutes(friendListService: FriendListService) {
                 call.respond(HttpStatusCode.NoContent)
             }
 
-            post("/me/friends/{id}") {
+            post("/me/friends/{friendId}") {
                 val friendId = call.parameters["friendId"]?.toLongOrNull()
                 ?: throw ValidationException(
                     listOf(

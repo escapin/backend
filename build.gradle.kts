@@ -15,6 +15,15 @@ application {
 kotlin {
     jvmToolchain(21)
 }
+
+// Version lue au runtime (User-Agent Nominatim)
+tasks.processResources {
+    val appVersion = project.version.toString()
+    inputs.property("appVersion", appVersion)
+    filesMatching("version.properties") {
+        expand("version" to appVersion)
+    }
+}
 dependencies {
     implementation(ktorLibs.client.apache)
     implementation(ktorLibs.client.core)
@@ -33,6 +42,7 @@ dependencies {
     implementation(ktorLibs.server.rateLimit)
     implementation(ktorLibs.client.cio)
     implementation(ktorLibs.client.contentNegotiation)
+    implementation(ktorLibs.server.forwardedHeader)
     implementation(libs.exposed.core)
     implementation(libs.exposed.r2dbc)
     implementation(libs.logback.classic)

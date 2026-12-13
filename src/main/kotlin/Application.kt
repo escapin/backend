@@ -1,6 +1,7 @@
 import database.configureDatabase
 import io.ktor.server.application.*
 import io.ktor.server.netty.EngineMain
+import io.ktor.server.plugins.forwardedheaders.*
 import plugins.*
 import security.JwtService
 
@@ -14,6 +15,8 @@ fun Application.module() {
     val httpClient = configureHttpClient()
     val revocationStore = configureSessionRevocation()
     val jwtService = JwtService.from(environment.config)
+
+    install(XForwardedHeaders)
 
     configureSerialization()
     configureStatusPages()

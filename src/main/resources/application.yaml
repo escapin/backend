@@ -25,6 +25,13 @@ storage:
   secret-access-key: "$SECRET_ACCESS_KEY"
   presign-ttl-seconds: "$PRESIGN_TTL_SECONDS:900"
 
+nominatim:
+  base-url: "$NOMINATIM_BASE_URL:https://nominatim.openstreetmap.org"
+  contact-email: "$NOMINATIM_CONTACT_EMAIL"
+  timeout-ms: "$NOMINATIM_TIMEOUT_MS:8000"
+  max-queue: "$NOMINATIM_MAX_QUEUE:10"
+  max-wait-ms: "$NOMINATIM_MAX_WAIT_MS:10000"
+
 jwt:
   secret: "$JWT_SECRET"
   issuer: "$JWT_ISSUER:https://escapin.app/"

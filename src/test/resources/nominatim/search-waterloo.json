@@ -1,0 +1,123 @@
+[
+  {
+    "place_id": 98211234,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "node",
+    "osm_id": 33287766,
+    "lat": "50.7179010",
+    "lon": "4.3996372",
+    "category": "place",
+    "type": "town",
+    "place_rank": 18,
+    "importance": 0.6412345678901234,
+    "addresstype": "town",
+    "name": "Waterloo",
+    "display_name": "Waterloo, Nivelles, Brabant wallon, Wallonie, 1410, Belgique",
+    "address": {
+      "town": "Waterloo",
+      "county": "Nivelles",
+      "state": "Brabant wallon",
+      "region": "Wallonie",
+      "postcode": "1410",
+      "country": "Belgique",
+      "country_code": "be"
+    },
+    "boundingbox": ["50.6779010", "50.7579010", "4.3596372", "4.4396372"]
+  },
+  {
+    "place_id": 98197777,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "relation",
+    "osm_id": 1665547,
+    "lat": "50.7071233",
+    "lon": "4.4013921",
+    "category": "boundary",
+    "type": "administrative",
+    "place_rank": 16,
+    "importance": 0.5523456789012345,
+    "addresstype": "town",
+    "name": "Waterloo",
+    "display_name": "Waterloo, Nivelles, Brabant wallon, Wallonie, Belgique",
+    "address": {
+      "town": "Waterloo",
+      "county": "Nivelles",
+      "state": "Brabant wallon",
+      "region": "Wallonie",
+      "country": "Belgique",
+      "country_code": "be"
+    },
+    "boundingbox": ["50.6683465", "50.7354531", "4.3628290", "4.4387155"]
+  },
+  {
+    "place_id": 310456789,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "relation",
+    "osm_id": 2062154,
+    "lat": "43.4652699",
+    "lon": "-80.5222961",
+    "category": "boundary",
+    "type": "administrative",
+    "place_rank": 16,
+    "importance": 0.5434567890123456,
+    "addresstype": "city",
+    "name": "Waterloo",
+    "display_name": "Waterloo, Région de Waterloo, Ontario, Canada",
+    "address": {
+      "city": "Waterloo",
+      "county": "Région de Waterloo",
+      "state": "Ontario",
+      "ISO3166-2-lvl4": "CA-ON",
+      "country": "Canada",
+      "country_code": "ca"
+    },
+    "boundingbox": ["43.4237401", "43.5263016", "-80.6229521", "-80.4686399"]
+  },
+  {
+    "place_id": 300123456,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "relation",
+    "osm_id": 128765,
+    "lat": "42.4927641",
+    "lon": "-92.3425775",
+    "category": "boundary",
+    "type": "administrative",
+    "place_rank": 16,
+    "importance": 0.5245678901234567,
+    "addresstype": "city",
+    "name": "Waterloo",
+    "display_name": "Waterloo, Comté de Black Hawk, Iowa, États-Unis",
+    "address": {
+      "city": "Waterloo",
+      "county": "Comté de Black Hawk",
+      "state": "Iowa",
+      "ISO3166-2-lvl4": "US-IA",
+      "country": "États-Unis",
+      "country_code": "us"
+    },
+    "boundingbox": ["42.4189241", "42.5649390", "-92.4570660", "-92.2342380"]
+  },
+  {
+    "place_id": 299876543,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "relation",
+    "osm_id": 175912,
+    "lat": "42.9047871",
+    "lon": "-76.8627336",
+    "category": "boundary",
+    "type": "administrative",
+    "place_rank": 16,
+    "importance": 0.4156789012345678,
+    "addresstype": "village",
+    "name": "Waterloo",
+    "display_name": "Waterloo, Comté de Seneca, New York, États-Unis",
+    "address": {
+      "village": "Waterloo",
+      "county": "Comté de Seneca",
+      "state": "New York",
+      "ISO3166-2-lvl4": "US-NY",
+      "country": "États-Unis",
+      "country_code": "us"
+    },
+    "boundingbox": ["42.8920561", "42.9157389", "-76.8869447", "-76.8420311"]
+  }
+]

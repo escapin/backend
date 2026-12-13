@@ -36,12 +36,13 @@ class MediaService(
         val image = processor.process(raw)
 
         val id = UUID.randomUUID()
+        val folder = folderFor(kind)
         val record = MediaRecord(
             id = id,
             ownerUserId = userId,
             kind = kind,
-            storageKey = "media/$id/full.jpg",
-            thumbnailKey = "media/$id/thumb.jpg",
+            storageKey = "$folder/$id/full.jpg",
+            thumbnailKey = "$folder/$id/thumb.jpg",
             width = image.width,
             height = image.height,
             sizeBytes = image.sizeBytes,
@@ -133,6 +134,12 @@ class MediaService(
                 log.warn("Could not delete object '{}' from storage", key, e)
             }
         }
+    }
+
+    private fun folderFor(kind: MediaKind) = when (kind) {
+        MediaKind.AVATAR -> "avatars"
+        MediaKind.BANNER -> "banners"
+        MediaKind.PIN_PHOTO, MediaKind.VOYAGE_COVER -> "pins"
     }
 
     private suspend fun toDto(record: MediaRecord): MediaDto {
